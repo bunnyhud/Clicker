@@ -33,12 +33,23 @@ class MainActivity:AppCompatActivity(){
  private lateinit var list:LinearLayout
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
+ private val darkMode get()=prefs.getBoolean("dark_mode",false)
+ private fun themed(light:Int,dark:Int)=if(darkMode)dark else light
+ private fun applyTheme(){
+  val root=findViewById<View>(android.R.id.content).getChildAt(0)
+  root?.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
+  findViewById<TextView>(R.id.themeButton).text=if(darkMode)"☀" else "☾"
+  findViewById<TextView>(R.id.themeButton).setTextColor(blue)
+  findViewById<TextView>(R.id.subtitle).setTextColor(themed(0xFF7C899B.toInt(),0xFF9BAAC0.toInt()))
+ }
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
+  findViewById<View>(R.id.themeButton).setOnClickListener{prefs.edit().putBoolean("dark_mode",!darkMode).apply();applyTheme();render()}
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
   findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4)
+  applyTheme()
   render()
   checkForUpdates()
  }
@@ -104,11 +115,11 @@ class MainActivity:AppCompatActivity(){
  private fun loadNotes(){notes.clear();val a=JSONArray(prefs.getString("notes","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);notes.add(MiniNote(o.getLong("id"),o.optString("title","Заметка"),o.optString("body",""),o.optLong("updated",0)))}}
  private fun saveNotes(){val a=JSONArray();notes.forEach{n->a.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("updated",n.updated))};prefs.edit().putString("notes",a.toString()).apply()}
  private fun render(){list.removeAllViews();findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE;items.sortedByDescending{it.id}.forEach{h->
-  val card=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(14));background=getDrawable(R.drawable.card_bg);elevation=dp(2).toFloat()}
+  val card=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(14));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),20);elevation=dp(2).toFloat()}
   val now=System.currentTimeMillis();val day=((now-h.start).coerceAtLeast(0)/86400000L)+1;val left=((h.end-now).coerceAtLeast(0)/86400000L);val pct=(((now-h.start).coerceAtLeast(0).toDouble()/(h.end-h.start).coerceAtLeast(1))*100).toInt().coerceIn(0,100)
-  card.addView(txt(h.title,19,true,0xFF202633.toInt()))
+  card.addView(txt(h.title,19,true,themed(0xFF202633.toInt(),0xFFF0F4FA.toInt())))
   val badge=txt("ДЕНЬ $day",12,true,blue);badge.background=pill(0xFFE7F2FF.toInt());badge.setPadding(dp(10),dp(5),dp(10),dp(5));card.addView(badge,LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(8)})
-  card.addView(txt("Осталось $left дн.",14,false,0xFF7C8798.toInt()).apply{setPadding(0,dp(9),0,dp(8))})
+  card.addView(txt("Осталось $left дн.",14,false,themed(0xFF7C8798.toInt(),0xFFAFBBCB.toInt())).apply{setPadding(0,dp(9),0,dp(8))})
   val progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(blue);progressBackgroundTintList=android.content.res.ColorStateList.valueOf(0xFFE7EDF5.toInt())}
   card.addView(progress,LinearLayout.LayoutParams(-1,dp(7)))
   card.addView(txt("$pct%  ·  "+fmt.format(Date(h.start))+" — "+fmt.format(Date(h.end)),12,false,0xFF8A94A3.toInt()).apply{setPadding(0,dp(8),0,dp(10))})
@@ -221,7 +232,7 @@ class MainActivity:AppCompatActivity(){
   val row=LinearLayout(this).apply{gravity=Gravity.END;setPadding(0,dp(14),0,0);addView(actionChip("Отмена",false){d.dismiss()});addView(actionChip("Готово",false){cal.set(Calendar.HOUR_OF_DAY,hour);cal.set(Calendar.MINUTE,minute);done();d.dismiss()})}
   panel.addView(row);d.setContentView(panel);d.show();styleDialog(d)
  }
- private fun showDate(cal:Calendar,title:String,done:()->Unit){val month=Calendar.getInstance().apply{timeInMillis=cal.timeInMillis;set(Calendar.DAY_OF_MONTH,1)};val dialog=Dialog(this);val header=txt("",16,true,0xFF17243A.toInt());val grid=GridLayout(this).apply{columnCount=7};fun redraw(){header.text=SimpleDateFormat("LLLL yyyy",Locale("ru")).format(month.time).replaceFirstChar{it.uppercase()};grid.removeAllViews();listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach{grid.addView(txt(it,10,true,0xFF8491A3.toInt()).apply{gravity=Gravity.CENTER},GridLayout.LayoutParams().apply{width=dp(38);height=dp(28)})};repeat((month.get(Calendar.DAY_OF_WEEK)+5)%7){grid.addView(View(this),GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})};for(day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)){val v=TextView(this).apply{text="$day";gravity=Gravity.CENTER;textSize=13f;val sel=cal.get(Calendar.YEAR)==month.get(Calendar.YEAR)&&cal.get(Calendar.MONTH)==month.get(Calendar.MONTH)&&cal.get(Calendar.DAY_OF_MONTH)==day;setTextColor(if(sel)Color.WHITE else 0xFF25364B.toInt());background=pill(if(sel)blue else Color.TRANSPARENT);setOnClickListener{cal.set(month.get(Calendar.YEAR),month.get(Calendar.MONTH),day);cal.set(Calendar.HOUR_OF_DAY,12);cal.set(Calendar.MINUTE,0);done();dialog.dismiss()}};grid.addView(v,GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})}};val prev=actionChip("‹",false){month.add(Calendar.MONTH,-1);redraw()};val next=actionChip("›",false){month.add(Calendar.MONTH,1);redraw()};val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;addView(prev);addView(header,LinearLayout.LayoutParams(0,-2,1f));addView(next)};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(14),dp(14),dp(10));addView(txt(title,18,true,0xFF17243A.toInt()));addView(top);addView(grid)};redraw();dialog.setContentView(box);styleDialog(dialog);dialog.show();styleDialog(dialog)}
+ private fun showDate(cal:Calendar,title:String,done:()->Unit){val month=Calendar.getInstance().apply{timeInMillis=cal.timeInMillis;set(Calendar.DAY_OF_MONTH,1)};val dialog=Dialog(this);val header=txt("",16,true,0xFF17243A.toInt());val grid=GridLayout(this).apply{columnCount=7};fun redraw(){header.text=SimpleDateFormat("LLLL yyyy",Locale("ru")).format(month.time).replaceFirstChar{it.uppercase()};grid.removeAllViews();listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach{grid.addView(txt(it,10,true,0xFF8491A3.toInt()).apply{gravity=Gravity.CENTER},GridLayout.LayoutParams().apply{width=dp(38);height=dp(28)})};repeat((month.get(Calendar.DAY_OF_WEEK)+5)%7){grid.addView(View(this),GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})};for(day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)){val v=TextView(this).apply{text="$day";gravity=Gravity.CENTER;textSize=13f;val sel=cal.get(Calendar.YEAR)==month.get(Calendar.YEAR)&&cal.get(Calendar.MONTH)==month.get(Calendar.MONTH)&&cal.get(Calendar.DAY_OF_MONTH)==day;setTextColor(if(sel)Color.WHITE else themed(0xFF25364B.toInt(),0xFFE0E8F2.toInt()));background=if(sel)pill(blue) else android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);setOnClickListener{cal.set(month.get(Calendar.YEAR),month.get(Calendar.MONTH),day);cal.set(Calendar.HOUR_OF_DAY,12);cal.set(Calendar.MINUTE,0);done();dialog.dismiss()}};grid.addView(v,GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})}};val prev=actionChip("‹",false){month.add(Calendar.MONTH,-1);redraw()};val next=actionChip("›",false){month.add(Calendar.MONTH,1);redraw()};val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;addView(prev);addView(header,LinearLayout.LayoutParams(0,-2,1f));addView(next)};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(14),dp(14),dp(10));background=android.graphics.drawable.ColorDrawable(Color.TRANSPARENT);addView(txt(title,18,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())));addView(top);addView(grid)};redraw();dialog.setContentView(box);dialog.show();dialog.window?.setBackgroundDrawableResource(android.R.color.transparent);dialog.window?.setLayout((resources.displayMetrics.widthPixels-dp(36)).coerceAtLeast(dp(280)),-2)}
  private fun schedule(h:Habit){val i=Intent(this,ReminderReceiver::class.java).putExtra("id",h.id).putExtra("title",h.title).putExtra("start",h.start).putExtra("end",h.end).putExtra("hour",h.hour).putExtra("minute",h.minute);val p=PendingIntent.getBroadcast(this,h.id.toInt(),i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE);val c=Calendar.getInstance().apply{timeInMillis=System.currentTimeMillis();set(Calendar.HOUR_OF_DAY,h.hour);set(Calendar.MINUTE,h.minute);set(Calendar.SECOND,0);if(timeInMillis<=System.currentTimeMillis())add(Calendar.DAY_OF_YEAR,1)};val a=getSystemService(ALARM_SERVICE) as AlarmManager;if(android.os.Build.VERSION.SDK_INT<31||a.canScheduleExactAlarms())a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,c.timeInMillis,p)}
  private fun cancel(id:Long){val p=PendingIntent.getBroadcast(this,id.toInt(),Intent(this,ReminderReceiver::class.java),PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE);if(p!=null)(getSystemService(ALARM_SERVICE) as AlarmManager).cancel(p)}
 }
