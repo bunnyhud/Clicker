@@ -164,7 +164,7 @@ class MainActivity:AppCompatActivity(){
   val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
   panel.addView(txt(if(old==null)"Новая заметка" else "Изменить заметку",21,true,0xFF17243A.toInt()))
   panel.addView(txt("Сохрани важную мысль — она останется на телефоне.",13,false,0xFF8190A3.toInt()).apply{setPadding(0,dp(5),0,dp(14))})
-  val title=EditText(this).apply{hint="Название заметки";setText(old?.title?:"");textSize=16f;singleLine=true;background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
+  val title=EditText(this).apply{hint="Название заметки";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
   val body=EditText(this).apply{hint="Напиши здесь свою заметку…";setText(old?.body?:"");textSize=15f;minLines=4;gravity=Gravity.TOP;background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
   panel.addView(title);panel.addView(body,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
   val footer=LinearLayout(this).apply{gravity=Gravity.END;setPadding(0,dp(16),0,0)}
@@ -179,7 +179,7 @@ class MainActivity:AppCompatActivity(){
  private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(c);if(b)setTypeface(typeface,Typeface.BOLD)}
  private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{f()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
  private fun edit(old:Habit?){
-  val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;singleLine=true;background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
+  val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
   val st=Calendar.getInstance().apply{timeInMillis=old?.start?:System.currentTimeMillis()}
   val en=Calendar.getInstance().apply{timeInMillis=old?.end?:System.currentTimeMillis()+7*86400000L}
   val tm=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,old?.hour?:9);set(Calendar.MINUTE,old?.minute?:0)}
