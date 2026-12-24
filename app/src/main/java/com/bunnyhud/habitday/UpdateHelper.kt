@@ -35,7 +35,7 @@ object UpdateHelper {
         val request=DownloadManager.Request(Uri.parse(info.apkUrl))
             .setTitle("День за днём · ${info.versionName}")
             .setDescription("Загружаем обновление приложения")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalFilesDir(context,Environment.DIRECTORY_DOWNLOADS,"habit-day-update.apk")
