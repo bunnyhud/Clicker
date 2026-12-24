@@ -60,6 +60,10 @@ class MainActivity:AppCompatActivity(){
   findViewById<TextView>(R.id.themeButton).text=if(darkMode)"☀" else "☾"
   findViewById<TextView>(R.id.themeButton).setTextColor(blue)
   findViewById<TextView>(R.id.liquidButton).apply { text=if(glassMode) "Liquid Bounce ✓" else "Liquid Bounce"; setTextColor(blue); background=surfaceDrawable(0xFFFFFFFF.toInt(),16) }
+  findViewById<TextView>(R.id.addButton).background=if(glassMode) surfaceDrawable(blue,18) else getDrawable(R.drawable.button_bg)
+  findViewById<TextView>(R.id.testNotificationButton).background=if(glassMode) surfaceDrawable(0xFFFFFFFF.toInt(),16) else getDrawable(R.drawable.card_bg)
+  findViewById<TextView>(R.id.menuButton).background=surfaceDrawable(0xFFFFFFFF.toInt(),16)
+  findViewById<TextView>(R.id.themeButton).background=surfaceDrawable(0xFFFFFFFF.toInt(),16)
   findViewById<TextView>(R.id.subtitle).setTextColor(themed(0xFF7C899B.toInt(),0xFF9BAAC0.toInt()))
  }
  override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
