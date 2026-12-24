@@ -36,8 +36,7 @@ class MainActivity:AppCompatActivity(){
  private val darkMode get()=prefs.getBoolean("dark_mode",false)
  private fun themed(light:Int,dark:Int)=if(darkMode)dark else light
  private fun applyTheme(){
-  val root=findViewById<View>(android.R.id.content).getChildAt(0)
-  root?.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
+  window.decorView.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
   findViewById<TextView>(R.id.themeButton).text=if(darkMode)"☀" else "☾"
   findViewById<TextView>(R.id.themeButton).setTextColor(blue)
   findViewById<TextView>(R.id.subtitle).setTextColor(themed(0xFF7C899B.toInt(),0xFF9BAAC0.toInt()))
