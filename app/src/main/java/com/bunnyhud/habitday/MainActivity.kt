@@ -37,13 +37,14 @@ class MainActivity:AppCompatActivity(){
  private fun themed(light:Int,dark:Int)=if(darkMode)dark else light
  private fun applyTheme(){
   window.decorView.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
+  findViewById<View>(android.R.id.content)?.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
   findViewById<TextView>(R.id.themeButton).text=if(darkMode)"☀" else "☾"
   findViewById<TextView>(R.id.themeButton).setTextColor(blue)
   findViewById<TextView>(R.id.subtitle).setTextColor(themed(0xFF7C899B.toInt(),0xFF9BAAC0.toInt()))
  }
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
-  findViewById<View>(R.id.themeButton).setOnClickListener{prefs.edit().putBoolean("dark_mode",!darkMode).apply();applyTheme();render()}
+  findViewById<View>(R.id.themeButton).setOnClickListener{prefs.edit().putBoolean("dark_mode",!darkMode).apply();recreate()}
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
   findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
@@ -74,7 +75,7 @@ class MainActivity:AppCompatActivity(){
   val update=actionChip("Обновить сейчас",false){d.dismiss();startUpdateDownload(info)}.apply{setTextColor(Color.WHITE);background=rounded(0xFF007AFF.toInt(),16);textSize=15f;setPadding(dp(22),dp(15),dp(22),dp(15))}
   panel.addView(update,LinearLayout.LayoutParams(-1,-2))
   panel.addView(actionChip("Позже",false){prefs.edit().putLong("update_later_until",System.currentTimeMillis()+24*60*60*1000L).apply();d.dismiss()}.apply{setTextColor(0xFFB6C7DC.toInt());background=rounded(0xFF1D3152.toInt(),16);gravity=Gravity.CENTER;setPadding(dp(18),dp(13),dp(18),dp(13))},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
-  d.setContentView(panel);d.setCancelable(false);d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent);d.window?.setLayout(-1,-1)
+  d.setContentView(panel);d.setCancelable(false);d.show();d.window?.let{w->w.setBackgroundDrawableResource(android.R.color.transparent);w.setLayout(android.view.WindowManager.LayoutParams.MATCH_PARENT,android.view.WindowManager.LayoutParams.MATCH_PARENT);w.setGravity(Gravity.CENTER);w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);w.setDimAmount(0.78f);w.statusBarColor=0xFF101D35.toInt();w.navigationBarColor=0xFF101D35.toInt()}
  }
  private fun startUpdateDownload(info:UpdateInfo){
   try{val id=UpdateHelper.download(this,info);Toast.makeText(this,"Загрузка обновления началась. Прогресс будет в уведомлениях.",Toast.LENGTH_LONG).show()}
