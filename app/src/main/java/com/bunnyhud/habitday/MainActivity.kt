@@ -40,8 +40,8 @@ class MainActivity:AppCompatActivity(){
   val info=TextView(this).apply{setPadding(0,12,0,12)}
   fun update(){info.text="Начало: "+fmt.format(st.time)+"\nОкончание: "+fmt.format(en.time)+"\nНапоминание: "+String.format("%02d:%02d",tm.get(Calendar.HOUR_OF_DAY),tm.get(Calendar.MINUTE))}
   update()
-  val box=LinearLayout(this).apply{orientation=1;setPadding(24,8,24,0);addView(name);addView(info)}
-  val d=AlertDialog.Builder(this).setTitle(if(old==null)"Новая привычка" else "Изменить").setView(box).setNeutralButton("Начало"){_,_->date(st,"Начало",::update)}.setNegativeButton("Конец"){_,_->date(en,"Конец",::update)}.setPositiveButton("Время"){_,_->TimePickerDialog(this,{_,h,m->tm.set(Calendar.HOUR_OF_DAY,h);tm.set(Calendar.MINUTE,m);update()},tm.get(Calendar.HOUR_OF_DAY),tm.get(Calendar.MINUTE),true).show()}.create()
+  val box=LinearLayout(this).apply{orientation=1;setPadding(24,8,24,0);addView(name);addView(info);addView(Button(this@MainActivity).apply{text="Время напоминания";setOnClickListener{TimePickerDialog(this@MainActivity,{_,h,m->tm.set(Calendar.HOUR_OF_DAY,h);tm.set(Calendar.MINUTE,m);update()},tm.get(Calendar.HOUR_OF_DAY),tm.get(Calendar.MINUTE),true).show()}})}
+  val d=AlertDialog.Builder(this).setTitle(if(old==null)"Новая привычка" else "Изменить").setView(box).setNeutralButton("Дата начала"){_,_->date(st,"Начало",::update)}.setNegativeButton("Дата окончания"){_,_->date(en,"Конец",::update)}.setPositiveButton("Сохранить",null).create()
   d.setOnShowListener{d.getButton(-1).setOnClickListener{val t=name.text.toString().trim();if(t.isEmpty()){name.error="Введите название";return@setOnClickListener};if(en.timeInMillis<=st.timeInMillis){Toast.makeText(this,"Дата окончания должна быть позже начала",0).show();return@setOnClickListener};val h=Habit(old?.id?:System.currentTimeMillis(),t,st.timeInMillis,en.timeInMillis,tm.get(Calendar.HOUR_OF_DAY),tm.get(Calendar.MINUTE));if(old!=null)items.removeAll{it.id==old.id};items.add(h);save();schedule(h);render();d.dismiss()}}
   d.show()
  }
