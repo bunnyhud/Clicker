@@ -43,13 +43,15 @@ class MainActivity:AppCompatActivity(){
   return if(luminance<92) 0xFFEAF1FA.toInt() else color
  }
  private fun surfaceDrawable(color:Int,radius:Int):GradientDrawable {
-  val base=if(darkMode) 0xFF202C3C.toInt() else 0xFFF9FBFE.toInt()
-  val fill=if(glassMode) Color.argb(if(darkMode)118 else 142,Color.red(base),Color.green(base),Color.blue(base)) else base
+  val r=Color.red(color);val g=Color.green(color);val b=Color.blue(color)
+  val neutral=(kotlin.math.max(r,kotlin.math.max(g,b))-kotlin.math.min(r,kotlin.math.min(g,b))<42 && (r+g+b)/3>175)
+  val base=if(neutral && darkMode) 0xFF202C3C.toInt() else color
+  val fill=if(glassMode) Color.argb(if(darkMode)122 else 148,Color.red(base),Color.green(base),Color.blue(base)) else base
   return GradientDrawable().apply {
-   setColor(if(glassMode) fill else if(darkMode) base else color)
+   setColor(fill)
    cornerRadius=dp(radius).toFloat()
    if(glassMode) setStroke(dp(1),if(darkMode)0x667EA7D8 else 0x88FFFFFF.toInt())
-   else if(darkMode) setStroke(dp(1),0xFF34445A.toInt())
+   else if(neutral && darkMode) setStroke(dp(1),0xFF34445A.toInt())
   }
  }
  private fun applyTheme(){
@@ -219,7 +221,7 @@ class MainActivity:AppCompatActivity(){
  private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(resolveTextColor(c));if(b)setTypeface(typeface,Typeface.BOLD)}
  private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{f()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
  private fun edit(old:Habit?){
-  val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
+  val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setTextColor(resolveTextColor(0xFF243247.toInt()));setHintTextColor(themed(0xFF8995A6.toInt(),0xFF9BAAC0.toInt()));setPadding(dp(14),dp(12),dp(14),dp(12))}
   val st=Calendar.getInstance().apply{timeInMillis=old?.start?:System.currentTimeMillis()}
   val en=Calendar.getInstance().apply{timeInMillis=old?.end?:System.currentTimeMillis()+7*86400000L}
   val tm=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,old?.hour?:9);set(Calendar.MINUTE,old?.minute?:0)}
