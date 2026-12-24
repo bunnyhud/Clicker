@@ -43,8 +43,10 @@ class MainActivity:AppCompatActivity(){
   checkForUpdates()
  }
  override fun onResume(){super.onResume();if(::list.isInitialized)items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)};if(::list.isInitialized)checkDownloadedUpdate()}
+ @Suppress("DEPRECATION")
  private fun checkForUpdates(){
-  val code=if(android.os.Build.VERSION.SDK_INT>=28)packageManager.getPackageInfo(packageName,0).longVersionCode.toInt() else @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName,0).versionCode
+  val packageInfo=packageManager.getPackageInfo(packageName,0)
+  val code=if(android.os.Build.VERSION.SDK_INT>=28)packageInfo.longVersionCode.toInt() else packageInfo.versionCode
   UpdateHelper.check(this,code){info->
    if(info==null||isFinishing)return@check
    val later=prefs.getLong("update_later_until",0L)
