@@ -24,7 +24,7 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.*
 
-data class Habit(val id:Long,val title:String,val start:Long,val end:Long,val hour:Int,val minute:Int)
+data class Habit(val id:Long,val title:String,val start:Long,val end:Long,val hour:Int,val minute:Int,val completed:List<Long> = emptyList())
 data class MiniNote(val id:Long,val title:String,val body:String,val updated:Long)
 class MainActivity:AppCompatActivity(){
  private val prefs by lazy{getSharedPreferences("habits",MODE_PRIVATE)}
@@ -110,8 +110,8 @@ class MainActivity:AppCompatActivity(){
   val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
   startActivity(intent)
  }
- private fun load(){items.clear();val a=JSONArray(prefs.getString("items","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);items.add(Habit(o.getLong("id"),o.getString("title"),o.getLong("start"),o.getLong("end"),o.optInt("hour",9),o.optInt("minute",0)))}}
- private fun save(){val a=JSONArray();items.forEach{h->a.put(JSONObject().put("id",h.id).put("title",h.title).put("start",h.start).put("end",h.end).put("hour",h.hour).put("minute",h.minute))};prefs.edit().putString("items",a.toString()).apply()}
+ private fun load(){items.clear();val a=JSONArray(prefs.getString("items","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);val done=o.optJSONArray("completed")?:JSONArray();val days=mutableListOf<Long>();for(j in 0 until done.length())days.add(done.optLong(j));items.add(Habit(o.getLong("id"),o.getString("title"),o.getLong("start"),o.getLong("end"),o.optInt("hour",9),o.optInt("minute",0),days))}}
+ private fun save(){val a=JSONArray();items.forEach{h->a.put(JSONObject().put("id",h.id).put("title",h.title).put("start",h.start).put("end",h.end).put("hour",h.hour).put("minute",h.minute).put("completed",JSONArray(h.completed)))};prefs.edit().putString("items",a.toString()).apply()}
  private fun loadNotes(){notes.clear();val a=JSONArray(prefs.getString("notes","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);notes.add(MiniNote(o.getLong("id"),o.optString("title","Заметка"),o.optString("body",""),o.optLong("updated",0)))}}
  private fun saveNotes(){val a=JSONArray();notes.forEach{n->a.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("updated",n.updated))};prefs.edit().putString("notes",a.toString()).apply()}
  private fun render(){list.removeAllViews();findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE;items.sortedByDescending{it.id}.forEach{h->
@@ -124,6 +124,13 @@ class MainActivity:AppCompatActivity(){
   card.addView(progress,LinearLayout.LayoutParams(-1,dp(7)))
   card.addView(txt("$pct%  ·  "+fmt.format(Date(h.start))+" — "+fmt.format(Date(h.end)),12,false,0xFF8A94A3.toInt()).apply{setPadding(0,dp(8),0,dp(10))})
   val row=LinearLayout(this).apply{gravity=Gravity.END;orientation=0}
+  val today=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis
+  val marked=h.completed.contains(today)
+  row.addView(actionChip(if(marked)"✓ Сегодня отмечено" else "✓ Отметить сегодня",false){
+   val updated=if(marked)h.copy(completed=h.completed.filter{it!=today}) else h.copy(completed=h.completed+today)
+   val index=items.indexOfFirst{it.id==h.id};if(index>=0)items[index]=updated
+   save();render()
+  })
   row.addView(actionChip("Изменить",false){edit(h)})
   row.addView(actionChip("Удалить",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()})
   card.addView(row);list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
