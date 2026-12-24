@@ -46,13 +46,27 @@ class MainActivity:AppCompatActivity(){
   val r=Color.red(color);val g=Color.green(color);val b=Color.blue(color)
   val neutral=(kotlin.math.max(r,kotlin.math.max(g,b))-kotlin.math.min(r,kotlin.math.min(g,b))<42 && (r+g+b)/3>175)
   val base=if(neutral && darkMode) 0xFF202C3C.toInt() else color
-  val fill=if(glassMode) Color.argb(if(darkMode)122 else 148,Color.red(base),Color.green(base),Color.blue(base)) else base
-  return GradientDrawable().apply {
-   setColor(fill)
-   cornerRadius=dp(radius).toFloat()
-   if(glassMode) setStroke(dp(1),if(darkMode)0x667EA7D8 else 0x88FFFFFF.toInt())
-   else if(neutral && darkMode) setStroke(dp(1),0xFF34445A.toInt())
+  val drawable=GradientDrawable()
+  drawable.cornerRadius=dp(radius).toFloat()
+  if(glassMode) {
+   val top=if(darkMode) 0xCC344A66.toInt() else 0xDDFBFDFF.toInt()
+   val bottom=if(darkMode) 0xAA18283D.toInt() else 0xBBD8E9FA.toInt()
+   drawable.orientation=GradientDrawable.Orientation.TOP_BOTTOM
+   drawable.colors=intArrayOf(top,bottom)
+   drawable.setStroke(dp(1),if(darkMode)0x99B9D8FA.toInt() else 0xCCFFFFFF.toInt())
+  } else {
+   drawable.setColor(base)
+   if(neutral && darkMode) drawable.setStroke(dp(1),0xFF34445A.toInt())
   }
+  return drawable
+ }
+ private fun animateThemeToggle(button:View) {
+  button.isEnabled=false
+  button.animate().rotationBy(180f).scaleX(0.72f).scaleY(0.72f).alpha(0.45f).setDuration(180).withEndAction {
+   prefs.edit().putBoolean("dark_mode",!darkMode).apply()
+   androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(darkMode) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO)
+   overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out)
+  }.start()
  }
  private fun applyTheme(){
   window.decorView.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
@@ -65,11 +79,17 @@ class MainActivity:AppCompatActivity(){
   findViewById<TextView>(R.id.menuButton).background=surfaceDrawable(0xFFFFFFFF.toInt(),16)
   findViewById<TextView>(R.id.themeButton).background=surfaceDrawable(0xFFFFFFFF.toInt(),16)
   findViewById<TextView>(R.id.subtitle).setTextColor(themed(0xFF7C899B.toInt(),0xFF9BAAC0.toInt()))
+  list.setBackgroundColor(Color.TRANSPARENT)
+  findViewById<View>(R.id.addButton).elevation=dp(if(glassMode)8 else 3).toFloat()
+  findViewById<View>(R.id.testNotificationButton).elevation=dp(if(glassMode)7 else 1).toFloat()
+  findViewById<View>(R.id.menuButton).elevation=dp(if(glassMode)8 else 2).toFloat()
+  findViewById<View>(R.id.themeButton).elevation=dp(if(glassMode)8 else 2).toFloat()
+  findViewById<View>(R.id.liquidButton).elevation=dp(if(glassMode)8 else 2).toFloat()
  }
  override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
-  findViewById<View>(R.id.themeButton).setOnClickListener{prefs.edit().putBoolean("dark_mode",!darkMode).apply();recreate()}
-  findViewById<View>(R.id.liquidButton).setOnClickListener{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate()}
+  findViewById<View>(R.id.themeButton).setOnClickListener{animateThemeToggle(it)}
+  findViewById<View>(R.id.liquidButton).setOnClickListener{val v=it;v.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.55f).setDuration(100).withEndAction{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate();overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out)}.start()}
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
   findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
