@@ -2,13 +2,18 @@ package com.bunnyhud.habitday
 import android.app.*
 import android.content.*
 import android.os.Bundle
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
+import android.view.animation.TranslateAnimation
 import android.widget.*
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ClickableSpan
+import android.text.method.LinkMovementMethod
+import android.net.Uri
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,16 +21,27 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 data class Habit(val id:Long,val title:String,val start:Long,val end:Long,val hour:Int,val minute:Int)
+data class MiniNote(val id:Long,val title:String,val body:String,val updated:Long)
 class MainActivity:AppCompatActivity(){
  private val prefs by lazy{getSharedPreferences("habits",MODE_PRIVATE)}
  private val items=mutableListOf<Habit>()
+ private val notes=mutableListOf<MiniNote>()
  private lateinit var list:LinearLayout
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();findViewById<View>(R.id.infoButton).setOnClickListener{AlertDialog.Builder(this).setTitle("О приложении").setMessage("Создатель: @K1SW7\nРазработка: ChatGPT\nИдея и направление проекта: @K1SW7\nСделано на Kotlin для Android ✨\n\nМаленькие шаги — большие перемены.").setPositiveButton("Понятно",null).show()};findViewById<View>(R.id.addButton).setOnClickListener{edit(null)};if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4);render()}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
+  findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
+  findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
+  findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
+  findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
+  if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4)
+  render()
+ }
  override fun onResume(){super.onResume();if(::list.isInitialized)items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)}}
  private fun load(){items.clear();val a=JSONArray(prefs.getString("items","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);items.add(Habit(o.getLong("id"),o.getString("title"),o.getLong("start"),o.getLong("end"),o.optInt("hour",9),o.optInt("minute",0)))}}
  private fun save(){val a=JSONArray();items.forEach{h->a.put(JSONObject().put("id",h.id).put("title",h.title).put("start",h.start).put("end",h.end).put("hour",h.hour).put("minute",h.minute))};prefs.edit().putString("items",a.toString()).apply()}
+ private fun loadNotes(){notes.clear();val a=JSONArray(prefs.getString("notes","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);notes.add(MiniNote(o.getLong("id"),o.optString("title","Заметка"),o.optString("body",""),o.optLong("updated",0)))}}
+ private fun saveNotes(){val a=JSONArray();notes.forEach{n->a.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("updated",n.updated))};prefs.edit().putString("notes",a.toString()).apply()}
  private fun render(){list.removeAllViews();findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE;items.sortedByDescending{it.id}.forEach{h->
   val card=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(14));background=getDrawable(R.drawable.card_bg);elevation=dp(2).toFloat()}
   val now=System.currentTimeMillis();val day=((now-h.start).coerceAtLeast(0)/86400000L)+1;val left=((h.end-now).coerceAtLeast(0)/86400000L);val pct=(((now-h.start).coerceAtLeast(0).toDouble()/(h.end-h.start).coerceAtLeast(1))*100).toInt().coerceIn(0,100)
@@ -40,8 +56,52 @@ class MainActivity:AppCompatActivity(){
   row.addView(actionChip("Удалить",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()})
   card.addView(row);list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
  }}
+ private fun showAbout(){
+  val message=TextView(this).apply{textSize=15f;setTextColor(0xFF273449.toInt());setPadding(dp(22),dp(12),dp(22),dp(8));movementMethod=LinkMovementMethod.getInstance()}
+  val s=SpannableString("Создатель: @K1SW7\nРазработка: ChatGPT\nИдея и направление проекта: @K1SW7\nСделано на Kotlin для Android ✨\n\nМаленькие шаги — большие перемены.")
+  fun link(label:String,url:String){val start=s.indexOf(label);if(start>=0)s.setSpan(object:ClickableSpan(){override fun onClick(widget:View){startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))};override fun updateDrawState(ds:android.text.TextPaint){ds.color=blue;ds.isUnderlineText=false;ds.isFakeBoldText=true}},start,start+label.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
+  link("@K1SW7","https://t.me/K1SW7");link("ChatGPT","https://chatgpt.com");message.text=s
+  AlertDialog.Builder(this).setTitle("О приложении").setView(message).setPositiveButton("Понятно",null).show()
+ }
+ private fun testNotification(){
+  if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0){requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),5);Toast.makeText(this,"Разреши уведомления и нажми тест ещё раз",Toast.LENGTH_LONG).show();return}
+  val id=System.currentTimeMillis()
+  val i=Intent(this,ReminderReceiver::class.java).putExtra("id",id).putExtra("title","Тест уведомления").putExtra("start",System.currentTimeMillis()).putExtra("end",System.currentTimeMillis()+86400000L).putExtra("test",true)
+  val p=PendingIntent.getBroadcast(this,id.toInt(),i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  val a=getSystemService(ALARM_SERVICE) as AlarmManager
+  a.set(AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+3500L,p)
+  Toast.makeText(this,"Тестовое уведомление придёт примерно через 3 секунды",Toast.LENGTH_LONG).show()
+ }
+ private fun showNotesDrawer(){
+  val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(20),dp(18),dp(14));setBackgroundColor(Color.WHITE)}
+  val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+  head.addView(txt("Мои заметки",20,true,0xFF17243A.toInt()),LinearLayout.LayoutParams(0,-2,1f))
+  head.addView(actionChip("＋",false){editNote(null);})
+  panel.addView(head)
+  panel.addView(txt("Короткие мысли и напоминания",12,false,0xFF8995A6.toInt()).apply{setPadding(0,dp(5),0,dp(14))})
+  val scroll=ScrollView(this);val content=LinearLayout(this).apply{orientation=1};scroll.addView(content);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+  if(notes.isEmpty())content.addView(txt("Здесь пока пусто.\nНажми «+», чтобы создать заметку.",14,false,0xFF8A96A7.toInt()).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setPadding(dp(12),dp(35),dp(12),dp(35))})
+  notes.sortedByDescending{it.updated}.forEach{n->
+   val card=LinearLayout(this).apply{orientation=1;setPadding(dp(13),dp(12),dp(13),dp(10));background=pill(0xFFF1F6FC.toInt())}
+   card.addView(txt(n.title,15,true,0xFF243247.toInt()))
+   card.addView(txt(n.body,12,false,0xFF718096.toInt()).apply{maxLines=3;setPadding(0,dp(5),0,dp(6))})
+   val actions=LinearLayout(this).apply{gravity=Gravity.END}
+   actions.addView(actionChip("Открыть",false){editNote(n)})
+   actions.addView(actionChip("Удалить",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()})
+   card.addView(actions);content.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+  }
+  val popup=PopupWindow(panel,dp(310),-1,true).apply{elevation=dp(18).toFloat();setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.WHITE));isOutsideTouchable=true;animationStyle=android.R.style.Animation_Activity}
+  popup.showAtLocation(findViewById(android.R.id.content),Gravity.END or Gravity.TOP,0,0)
+  panel.startAnimation(TranslateAnimation(dp(310).toFloat(),0f,0f,0f).apply{duration=220;fillAfter=true})
+ }
+ private fun editNote(old:MiniNote?){
+  val title=EditText(this).apply{hint="Название заметки";setText(old?.title?:"");textSize=16f}
+  val body=EditText(this).apply{hint="Напиши что-нибудь...";setText(old?.body?:"");textSize=15f;minLines=4;gravity=Gravity.TOP}
+  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(20),dp(8),dp(20),dp(4));addView(title);addView(body)}
+  AlertDialog.Builder(this).setTitle(if(old==null)"Новая заметка" else "Изменить заметку").setView(box).setNegativeButton("Отмена",null).setPositiveButton("Сохранить"){_,_->val t=title.text.toString().trim();val b=body.text.toString().trim();if(t.isEmpty()&&b.isEmpty())return@setPositiveButton;val n=MiniNote(old?.id?:System.currentTimeMillis(),t.ifEmpty{"Без названия"},b,System.currentTimeMillis());if(old!=null)notes.removeAll{it.id==old.id};notes.add(n);saveNotes();Toast.makeText(this,"Заметка сохранена",Toast.LENGTH_SHORT).show()}.show()
+ }
  private fun dp(v:Int)= (v*resources.displayMetrics.density).toInt()
- private fun pill(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(50).toFloat()}
+ private fun pill(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(18).toFloat()}
  private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(c);if(b)setTypeface(typeface,Typeface.BOLD)}
  private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{f()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
  private fun edit(old:Habit?){
@@ -64,26 +124,8 @@ class MainActivity:AppCompatActivity(){
   saveBtn.setOnClickListener{val t=name.text.toString().trim();if(t.isEmpty()){name.error="Введите название";return@setOnClickListener};if(en.timeInMillis<=st.timeInMillis){Toast.makeText(this,"Дата окончания должна быть позже начала",Toast.LENGTH_SHORT).show();return@setOnClickListener};val h=Habit(old?.id?:System.currentTimeMillis(),t,st.timeInMillis,en.timeInMillis,tm.get(Calendar.HOUR_OF_DAY),tm.get(Calendar.MINUTE));if(old!=null)items.removeAll{it.id==old.id};items.add(h);save();schedule(h);render();dialog.dismiss()}
   dialog.show()
  }
- private fun showTime(cal:Calendar,done:()->Unit){
-  val hh=NumberPicker(this).apply{minValue=0;maxValue=23;value=cal.get(Calendar.HOUR_OF_DAY);setFormatter{String.format("%02d",it)}}
-  val mm=NumberPicker(this).apply{minValue=0;maxValue=59;value=cal.get(Calendar.MINUTE);setFormatter{String.format("%02d",it)}}
-  val row=LinearLayout(this).apply{gravity=Gravity.CENTER;addView(hh,LinearLayout.LayoutParams(dp(85),dp(140)));addView(txt(":",26,true,blue));addView(mm,LinearLayout.LayoutParams(dp(85),dp(140)))}
-  val box=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(20),dp(18),dp(20),dp(8));addView(txt("Напоминание",19,true,0xFF17243A.toInt()));addView(row)}
-  AlertDialog.Builder(this).setView(box).setNegativeButton("Отмена",null).setPositiveButton("Готово"){_,_->cal.set(Calendar.HOUR_OF_DAY,hh.value);cal.set(Calendar.MINUTE,mm.value);done()}.show()
- }
- private fun showDate(cal:Calendar,title:String,done:()->Unit){
-  val month=Calendar.getInstance().apply{timeInMillis=cal.timeInMillis;set(Calendar.DAY_OF_MONTH,1)}
-  val dialog=AlertDialog.Builder(this).create();val header=txt("",16,true,0xFF17243A.toInt());val grid=GridLayout(this).apply{columnCount=7}
-  fun redraw(){header.text=SimpleDateFormat("LLLL yyyy",Locale("ru")).format(month.time).replaceFirstChar{it.uppercase()};grid.removeAllViews()
-   listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach{grid.addView(txt(it,10,true,0xFF8491A3.toInt()).apply{gravity=Gravity.CENTER},GridLayout.LayoutParams().apply{width=dp(38);height=dp(28)})}
-   repeat((month.get(Calendar.DAY_OF_WEEK)+5)%7){grid.addView(View(this),GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})}
-   for(day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)){val v=TextView(this).apply{text="$day";gravity=Gravity.CENTER;textSize=13f;val sel=cal.get(Calendar.YEAR)==month.get(Calendar.YEAR)&&cal.get(Calendar.MONTH)==month.get(Calendar.MONTH)&&cal.get(Calendar.DAY_OF_MONTH)==day;setTextColor(if(sel)Color.WHITE else 0xFF25364B.toInt());background=pill(if(sel)blue else Color.TRANSPARENT);setOnClickListener{cal.set(month.get(Calendar.YEAR),month.get(Calendar.MONTH),day);cal.set(Calendar.HOUR_OF_DAY,12);cal.set(Calendar.MINUTE,0);done();dialog.dismiss()}};grid.addView(v,GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})}
-  }
-  val prev=actionChip("‹",false){month.add(Calendar.MONTH,-1);redraw()};val next=actionChip("›",false){month.add(Calendar.MONTH,1);redraw()}
-  val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;addView(prev);addView(header,LinearLayout.LayoutParams(0,-2,1f));addView(next)}
-  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(14),dp(14),dp(10));addView(txt(title,18,true,0xFF17243A.toInt()));addView(top);addView(grid)}
-  redraw();dialog.setView(box);dialog.show()
- }
- private fun schedule(h:Habit){val i=Intent(this,ReminderReceiver::class.java).putExtra("id",h.id).putExtra("title",h.title).putExtra("start",h.start).putExtra("end",h.end).putExtra("hour",h.hour).putExtra("minute",h.minute);val p=PendingIntent.getBroadcast(this,h.id.toInt(),i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE);val c=Calendar.getInstance().apply{timeInMillis=System.currentTimeMillis();set(Calendar.HOUR_OF_DAY,h.hour);set(Calendar.MINUTE,h.minute);set(Calendar.SECOND,0);if(timeInMillis<=System.currentTimeMillis())add(Calendar.DAY_OF_YEAR,1)};val a=getSystemService(ALARM_SERVICE) as AlarmManager;if(android.os.Build.VERSION.SDK_INT<31||a.canScheduleExactAlarms())a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,c.timeInMillis,p)else startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM))}
+ private fun showTime(cal:Calendar,done:()->Unit){val hh=NumberPicker(this).apply{minValue=0;maxValue=23;value=cal.get(Calendar.HOUR_OF_DAY);setFormatter{String.format("%02d",it)}};val mm=NumberPicker(this).apply{minValue=0;maxValue=59;value=cal.get(Calendar.MINUTE);setFormatter{String.format("%02d",it)}};val row=LinearLayout(this).apply{gravity=Gravity.CENTER;addView(hh,LinearLayout.LayoutParams(dp(85),dp(140)));addView(txt(":",26,true,blue));addView(mm,LinearLayout.LayoutParams(dp(85),dp(140)))};val box=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(20),dp(18),dp(20),dp(8));addView(txt("Напоминание",19,true,0xFF17243A.toInt()));addView(row)};AlertDialog.Builder(this).setView(box).setNegativeButton("Отмена",null).setPositiveButton("Готово"){_,_->cal.set(Calendar.HOUR_OF_DAY,hh.value);cal.set(Calendar.MINUTE,mm.value);done()}.show()}
+ private fun showDate(cal:Calendar,title:String,done:()->Unit){val month=Calendar.getInstance().apply{timeInMillis=cal.timeInMillis;set(Calendar.DAY_OF_MONTH,1)};val dialog=AlertDialog.Builder(this).create();val header=txt("",16,true,0xFF17243A.toInt());val grid=GridLayout(this).apply{columnCount=7};fun redraw(){header.text=SimpleDateFormat("LLLL yyyy",Locale("ru")).format(month.time).replaceFirstChar{it.uppercase()};grid.removeAllViews();listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach{grid.addView(txt(it,10,true,0xFF8491A3.toInt()).apply{gravity=Gravity.CENTER},GridLayout.LayoutParams().apply{width=dp(38);height=dp(28)})};repeat((month.get(Calendar.DAY_OF_WEEK)+5)%7){grid.addView(View(this),GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})};for(day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)){val v=TextView(this).apply{text="$day";gravity=Gravity.CENTER;textSize=13f;val sel=cal.get(Calendar.YEAR)==month.get(Calendar.YEAR)&&cal.get(Calendar.MONTH)==month.get(Calendar.MONTH)&&cal.get(Calendar.DAY_OF_MONTH)==day;setTextColor(if(sel)Color.WHITE else 0xFF25364B.toInt());background=pill(if(sel)blue else Color.TRANSPARENT);setOnClickListener{cal.set(month.get(Calendar.YEAR),month.get(Calendar.MONTH),day);cal.set(Calendar.HOUR_OF_DAY,12);cal.set(Calendar.MINUTE,0);done();dialog.dismiss()}};grid.addView(v,GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})}};val prev=actionChip("‹",false){month.add(Calendar.MONTH,-1);redraw()};val next=actionChip("›",false){month.add(Calendar.MONTH,1);redraw()};val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;addView(prev);addView(header,LinearLayout.LayoutParams(0,-2,1f));addView(next)};val box=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(14),dp(14),dp(10));addView(txt(title,18,true,0xFF17243A.toInt()));addView(top);addView(grid)};redraw();dialog.setView(box);dialog.show()}
+ private fun schedule(h:Habit){val i=Intent(this,ReminderReceiver::class.java).putExtra("id",h.id).putExtra("title",h.title).putExtra("start",h.start).putExtra("end",h.end).putExtra("hour",h.hour).putExtra("minute",h.minute);val p=PendingIntent.getBroadcast(this,h.id.toInt(),i,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE);val c=Calendar.getInstance().apply{timeInMillis=System.currentTimeMillis();set(Calendar.HOUR_OF_DAY,h.hour);set(Calendar.MINUTE,h.minute);set(Calendar.SECOND,0);if(timeInMillis<=System.currentTimeMillis())add(Calendar.DAY_OF_YEAR,1)};val a=getSystemService(ALARM_SERVICE) as AlarmManager;if(android.os.Build.VERSION.SDK_INT<31||a.canScheduleExactAlarms())a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,c.timeInMillis,p)}
  private fun cancel(id:Long){val p=PendingIntent.getBroadcast(this,id.toInt(),Intent(this,ReminderReceiver::class.java),PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE);if(p!=null)(getSystemService(ALARM_SERVICE) as AlarmManager).cancel(p)}
 }
