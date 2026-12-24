@@ -6,6 +6,7 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="День за днём" android:textSize="26sp" android:textStyle="bold" android:textColor="#17243A"/>
             <TextView android:id="@+id/subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Маленькие шаги — большие перемены" android:textSize="12sp" android:textColor="#7C899B"/>
         </LinearLayout>
+        <TextView android:id="@+id/themeButton" android:layout_width="42dp" android:layout_height="42dp" android:gravity="center" android:text="☾" android:textSize="23sp" android:textColor="#007AFF" android:background="@drawable/card_bg" android:clickable="true" android:focusable="true" android:contentDescription="Переключить тему" android:layout_marginEnd="6dp"/>
         <TextView android:id="@+id/menuButton" android:layout_width="42dp" android:layout_height="42dp" android:gravity="center" android:text="☰" android:textSize="25sp" android:textColor="#007AFF" android:background="@drawable/card_bg" android:clickable="true" android:focusable="true" android:contentDescription="Открыть заметки"/>
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="18dp" android:background="@drawable/hero_bg">
