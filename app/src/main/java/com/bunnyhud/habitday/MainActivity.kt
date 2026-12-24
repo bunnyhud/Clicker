@@ -57,11 +57,14 @@ class MainActivity:AppCompatActivity(){
   card.addView(row);list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
  }}
  private fun showAbout(){
-  val message=TextView(this).apply{textSize=15f;setTextColor(0xFF273449.toInt());setPadding(dp(22),dp(12),dp(22),dp(8));movementMethod=LinkMovementMethod.getInstance()}
+  val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
+  panel.addView(txt("О приложении",21,true,0xFF17243A.toInt()))
+  val message=TextView(this).apply{textSize=15f;setTextColor(0xFF273449.toInt());setPadding(0,dp(14),0,dp(12));movementMethod=LinkMovementMethod.getInstance()}
   val s=SpannableString("Создатель: @K1SW7\nРазработка: ChatGPT\nИдея и направление проекта: @K1SW7\nСделано на Kotlin для Android ✨\n\nМаленькие шаги — большие перемены.")
   fun link(label:String,url:String){val start=s.indexOf(label);if(start>=0)s.setSpan(object:ClickableSpan(){override fun onClick(widget:View){startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))};override fun updateDrawState(ds:android.text.TextPaint){ds.color=blue;ds.isUnderlineText=false;ds.isFakeBoldText=true}},start,start+label.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
-  link("@K1SW7","https://t.me/K1SW7");link("ChatGPT","https://chatgpt.com");message.text=s
-  AlertDialog.Builder(this).setTitle("О приложении").setView(message).setPositiveButton("Понятно",null).show()
+  link("@K1SW7","https://t.me/K1SW7");link("ChatGPT","https://chatgpt.com");message.text=s;panel.addView(message)
+  val row=LinearLayout(this).apply{gravity=Gravity.END;addView(actionChip("Понятно",false){d.dismiss()})};panel.addView(row)
+  d.setContentView(panel);d.show();styleDialog(d)
  }
  private fun testNotification(){
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0){requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),5);Toast.makeText(this,"Разреши уведомления и нажми тест ещё раз",Toast.LENGTH_LONG).show();return}
@@ -115,7 +118,7 @@ class MainActivity:AppCompatActivity(){
  private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(c);if(b)setTypeface(typeface,Typeface.BOLD)}
  private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{f()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
  private fun edit(old:Habit?){
-  val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f}
+  val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;singleLine=true;background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
   val st=Calendar.getInstance().apply{timeInMillis=old?.start?:System.currentTimeMillis()}
   val en=Calendar.getInstance().apply{timeInMillis=old?.end?:System.currentTimeMillis()+7*86400000L}
   val tm=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,old?.hour?:9);set(Calendar.MINUTE,old?.minute?:0)}
@@ -128,7 +131,7 @@ class MainActivity:AppCompatActivity(){
   refresh()
   val saveBtn=actionChip("Сохранить",false){};val cancelBtn=actionChip("Отмена",false){}
   val actions=LinearLayout(this).apply{gravity=Gravity.END;addView(cancelBtn);addView(saveBtn)}
-  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(12),dp(22),dp(8));addView(txt(if(old==null)"Новая привычка" else "Изменить привычку",21,true,0xFF17243A.toInt()));addView(name);addView(dates);addView(info);addView(actions)}
+  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24);addView(txt(if(old==null)"Создать цель" else "Изменить цель",21,true,0xFF17243A.toInt()));addView(txt("Заполни название, выбери даты и время напоминания.",13,false,0xFF8190A3.toInt()).apply{setPadding(0,dp(5),0,dp(14))});addView(name);addView(dates);addView(info);addView(actions)}
   val dialog=AlertDialog.Builder(this).setView(box).create()
   cancelBtn.setOnClickListener{dialog.dismiss()}
   saveBtn.setOnClickListener{val t=name.text.toString().trim();if(t.isEmpty()){name.error="Введите название";return@setOnClickListener};if(en.timeInMillis<=st.timeInMillis){Toast.makeText(this,"Дата окончания должна быть позже начала",Toast.LENGTH_SHORT).show();return@setOnClickListener};val h=Habit(old?.id?:System.currentTimeMillis(),t,st.timeInMillis,en.timeInMillis,tm.get(Calendar.HOUR_OF_DAY),tm.get(Calendar.MINUTE));if(old!=null)items.removeAll{it.id==old.id};items.add(h);save();schedule(h);render();dialog.dismiss()}
