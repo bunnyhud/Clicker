@@ -14,6 +14,10 @@ import android.text.Spanned
 import android.text.style.ClickableSpan
 import android.text.method.LinkMovementMethod
 import android.net.Uri
+import android.app.DownloadManager
+import android.os.Environment
+import androidx.core.content.FileProvider
+import java.io.File
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,8 +40,63 @@ class MainActivity:AppCompatActivity(){
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4)
   render()
+  checkForUpdates()
  }
- override fun onResume(){super.onResume();if(::list.isInitialized)items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)}}
+ override fun onResume(){super.onResume();if(::list.isInitialized)items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)};if(::list.isInitialized)checkDownloadedUpdate()}
+ private fun checkForUpdates(){
+  val code=if(android.os.Build.VERSION.SDK_INT>=28)packageManager.getPackageInfo(packageName,0).longVersionCode.toInt() else @Suppress("DEPRECATION") packageManager.getPackageInfo(packageName,0).versionCode
+  UpdateHelper.check(this,code){info->
+   if(info==null||isFinishing)return@check
+   val later=prefs.getLong("update_later_until",0L)
+   if(System.currentTimeMillis()<later)return@check
+   showUpdateDialog(info)
+  }
+ }
+ private fun showUpdateDialog(info:UpdateInfo){
+  val d=Dialog(this)
+  val panel=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(26),dp(34),dp(26),dp(26));background=rounded(0xFF101D35.toInt(),0)}
+  panel.addView(txt("✦  НОВАЯ ВЕРСИЯ",13,true,0xFF76B7FF.toInt()).apply{gravity=Gravity.CENTER})
+  panel.addView(txt("Доступно обновление!",27,true,Color.WHITE).apply{gravity=Gravity.CENTER;setPadding(0,dp(22),0,dp(8))})
+  panel.addView(txt("Версия ${info.versionName}",19,true,0xFF76B7FF.toInt()).apply{gravity=Gravity.CENTER})
+  panel.addView(txt(info.notes,15,false,0xFFD5DFEF.toInt()).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setPadding(0,dp(18),0,dp(24))})
+  val update=actionChip("Обновить сейчас",false){d.dismiss();startUpdateDownload(info)}.apply{setTextColor(Color.WHITE);background=rounded(0xFF007AFF.toInt(),16);textSize=15f;setPadding(dp(22),dp(15),dp(22),dp(15))}
+  panel.addView(update,LinearLayout.LayoutParams(-1,-2))
+  panel.addView(actionChip("Позже",false){prefs.edit().putLong("update_later_until",System.currentTimeMillis()+24*60*60*1000L).apply();d.dismiss()}.apply{setTextColor(0xFFB6C7DC.toInt());background=rounded(0xFF1D3152.toInt(),16);gravity=Gravity.CENTER;setPadding(dp(18),dp(13),dp(18),dp(13))},LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)})
+  d.setContentView(panel);d.setCancelable(false);d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent);d.window?.setLayout(-1,-1)
+ }
+ private fun startUpdateDownload(info:UpdateInfo){
+  try{val id=UpdateHelper.download(this,info);Toast.makeText(this,"Загрузка обновления началась. Прогресс будет в уведомлениях.",Toast.LENGTH_LONG).show()}
+  catch(e:Exception){Toast.makeText(this,"Не удалось начать загрузку. Проверь интернет.",Toast.LENGTH_LONG).show()}
+ }
+ private fun checkDownloadedUpdate(){
+  val id=prefs.getLong("update_download_id",-1L);if(id<0)return
+  val q=DownloadManager.Query().setFilterById(id)
+  val cursor=(getSystemService(DOWNLOAD_SERVICE) as DownloadManager).query(q)?:return
+  cursor.use{
+   if(!it.moveToFirst())return
+   val status=it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+   if(status==DownloadManager.STATUS_SUCCESSFUL){prefs.edit().remove("update_download_id").apply();showInstallReady()}
+   else if(status==DownloadManager.STATUS_FAILED){prefs.edit().remove("update_download_id").apply();Toast.makeText(this,"Загрузка обновления не удалась. Попробуй позже.",Toast.LENGTH_LONG).show()}
+  }
+ }
+ private fun showInstallReady(){
+  val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(24),dp(22),dp(20));background=rounded(Color.WHITE,24)}
+  panel.addView(txt("Обновление загружено",21,true,0xFF17243A.toInt()))
+  panel.addView(txt("Файл готов. Android попросит подтвердить установку.",14,false,0xFF8190A3.toInt()).apply{setPadding(0,dp(8),0,dp(16))})
+  panel.addView(actionChip("Установить",false){d.dismiss();installDownloadedApk()}.apply{gravity=Gravity.CENTER;setTextColor(Color.WHITE);background=rounded(blue,14);setPadding(dp(22),dp(13),dp(22),dp(13))})
+  panel.addView(actionChip("Позже",false){d.dismiss()}.apply{gravity=Gravity.CENTER})
+  d.setContentView(panel);d.show();styleDialog(d)
+ }
+ private fun installDownloadedApk(){
+  if(android.os.Build.VERSION.SDK_INT>=26&&!packageManager.canRequestPackageInstalls()){
+   startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName")));Toast.makeText(this,"Разреши установку обновлений и вернись в приложение.",Toast.LENGTH_LONG).show();return
+  }
+  val file=File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),"habit-day-update.apk")
+  if(!file.exists()){Toast.makeText(this,"Файл обновления не найден. Скачай его ещё раз.",Toast.LENGTH_LONG).show();return}
+  val uri=FileProvider.getUriForFile(this,packageName+".provider",file)
+  val intent=Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+  startActivity(intent)
+ }
  private fun load(){items.clear();val a=JSONArray(prefs.getString("items","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);items.add(Habit(o.getLong("id"),o.getString("title"),o.getLong("start"),o.getLong("end"),o.optInt("hour",9),o.optInt("minute",0)))}}
  private fun save(){val a=JSONArray();items.forEach{h->a.put(JSONObject().put("id",h.id).put("title",h.title).put("start",h.start).put("end",h.end).put("hour",h.hour).put("minute",h.minute))};prefs.edit().putString("items",a.toString()).apply()}
  private fun loadNotes(){notes.clear();val a=JSONArray(prefs.getString("notes","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);notes.add(MiniNote(o.getLong("id"),o.optString("title","Заметка"),o.optString("body",""),o.optLong("updated",0)))}}
