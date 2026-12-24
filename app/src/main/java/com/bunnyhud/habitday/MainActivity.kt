@@ -42,7 +42,7 @@ class MainActivity:AppCompatActivity(){
   findViewById<TextView>(R.id.themeButton).setTextColor(blue)
   findViewById<TextView>(R.id.subtitle).setTextColor(themed(0xFF7C899B.toInt(),0xFF9BAAC0.toInt()))
  }
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
+ override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
   findViewById<View>(R.id.themeButton).setOnClickListener{prefs.edit().putBoolean("dark_mode",!darkMode).apply();recreate()}
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
