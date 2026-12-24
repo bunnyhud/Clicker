@@ -13,6 +13,6 @@
         </provider>
         <receiver android:name=".ReminderReceiver" android:exported="false"/>
         <receiver android:name=".BootReceiver" android:enabled="true" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter></receiver>
-        <receiver android:name=".UpdateCompleteReceiver" android:exported="false"/>
+        <receiver android:name=".UpdateCompleteReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.DOWNLOAD_COMPLETE"/></intent-filter></receiver>
     </application>
 </manifest>
