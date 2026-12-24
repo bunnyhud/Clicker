@@ -73,6 +73,7 @@ class MainActivity:AppCompatActivity(){
   Toast.makeText(this,"Тестовое уведомление придёт примерно через 3 секунды",Toast.LENGTH_LONG).show()
  }
  private fun showNotesDrawer(){
+  lateinit var popup:PopupWindow
   val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(20),dp(18),dp(14));setBackgroundColor(Color.WHITE)}
   val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
   head.addView(txt("Мои заметки",20,true,0xFF17243A.toInt()),LinearLayout.LayoutParams(0,-2,1f))
@@ -90,7 +91,7 @@ class MainActivity:AppCompatActivity(){
    actions.addView(actionChip("Удалить",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()})
    card.addView(actions);content.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
   }
-  val popup=PopupWindow(panel,dp(310),-1,true).apply{elevation=dp(18).toFloat();setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.WHITE));isOutsideTouchable=true;animationStyle=android.R.style.Animation_Activity}
+  popup=PopupWindow(panel,dp(310),-1,true).apply{elevation=dp(18).toFloat();setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.WHITE));isOutsideTouchable=true;animationStyle=android.R.style.Animation_Activity}
   popup.showAtLocation(findViewById(android.R.id.content),Gravity.END or Gravity.TOP,0,0)
   panel.startAnimation(TranslateAnimation(dp(310).toFloat(),0f,0f,0f).apply{duration=220;fillAfter=true})
  }
