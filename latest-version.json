@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.1.0",
-  "notes": "Обновлённый интерфейс, удобные заметки и улучшения стабильности.",
+  "versionCode": 3,
+  "versionName": "1.2.0",
+  "notes": "Исправлена смена темы, обновлено окно обновления, добавлены ежедневные отметки привычек.",
   "apkUrl": "https://github.com/bunnyhud/Clicker/releases/latest/download/habit-day-counter.apk"
 }
