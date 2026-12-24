@@ -34,17 +34,36 @@ class MainActivity:AppCompatActivity(){
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
  private val darkMode get()=prefs.getBoolean("dark_mode",false)
+ private val glassMode get()=prefs.getBoolean("liquid_glass",false)
  private fun themed(light:Int,dark:Int)=if(darkMode)dark else light
+ private fun resolveTextColor(color:Int):Int {
+  if(color==blue || !darkMode) return color
+  val r=Color.red(color);val g=Color.green(color);val b=Color.blue(color)
+  val luminance=(r*299+g*587+b*114)/1000
+  return if(luminance<92) 0xFFEAF1FA.toInt() else color
+ }
+ private fun surfaceDrawable(color:Int,radius:Int):GradientDrawable {
+  val base=if(darkMode) 0xFF202C3C.toInt() else 0xFFF9FBFE.toInt()
+  val fill=if(glassMode) Color.argb(if(darkMode)118 else 142,Color.red(base),Color.green(base),Color.blue(base)) else base
+  return GradientDrawable().apply {
+   setColor(if(glassMode) fill else if(darkMode) base else color)
+   cornerRadius=dp(radius).toFloat()
+   if(glassMode) setStroke(dp(1),if(darkMode)0x667EA7D8 else 0x88FFFFFF.toInt())
+   else if(darkMode) setStroke(dp(1),0xFF34445A.toInt())
+  }
+ }
  private fun applyTheme(){
   window.decorView.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
   findViewById<View>(android.R.id.content)?.setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()))
   findViewById<TextView>(R.id.themeButton).text=if(darkMode)"☀" else "☾"
   findViewById<TextView>(R.id.themeButton).setTextColor(blue)
+  findViewById<TextView>(R.id.liquidButton).apply { text=if(glassMode) "Liquid Bounce ✓" else "Liquid Bounce"; setTextColor(blue); background=surfaceDrawable(0xFFFFFFFF.toInt(),16) }
   findViewById<TextView>(R.id.subtitle).setTextColor(themed(0xFF7C899B.toInt(),0xFF9BAAC0.toInt()))
  }
  override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
   findViewById<View>(R.id.themeButton).setOnClickListener{prefs.edit().putBoolean("dark_mode",!darkMode).apply();recreate()}
+  findViewById<View>(R.id.liquidButton).setOnClickListener{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate()}
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
   findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
@@ -138,7 +157,7 @@ class MainActivity:AppCompatActivity(){
  private fun showAbout(){
   val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
   panel.addView(txt("О приложении",21,true,0xFF17243A.toInt()))
-  val message=TextView(this).apply{textSize=15f;setTextColor(0xFF273449.toInt());setPadding(0,dp(14),0,dp(12));movementMethod=LinkMovementMethod.getInstance()}
+  val message=TextView(this).apply{textSize=15f;setTextColor(resolveTextColor(0xFF273449.toInt()));setPadding(0,dp(14),0,dp(12));movementMethod=LinkMovementMethod.getInstance()}
   val s=SpannableString("Создатель: @K1SW7\nРазработка: ChatGPT\nИдея и направление проекта: @K1SW7\nСделано на Kotlin для Android ✨\n\nМаленькие шаги — большие перемены.")
   fun link(label:String,url:String){val start=s.indexOf(label);if(start>=0)s.setSpan(object:ClickableSpan(){override fun onClick(widget:View){startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))};override fun updateDrawState(ds:android.text.TextPaint){ds.color=blue;ds.isUnderlineText=false;ds.isFakeBoldText=true}},start,start+label.length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)}
   link("@K1SW7","https://t.me/K1SW7");link("ChatGPT","https://chatgpt.com");message.text=s;panel.addView(message)
@@ -156,7 +175,7 @@ class MainActivity:AppCompatActivity(){
  }
  private fun showNotesDrawer(){
   lateinit var popup:PopupWindow
-  val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(20),dp(18),dp(14));setBackgroundColor(Color.WHITE)}
+  val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(20),dp(18),dp(14));background=surfaceDrawable(Color.WHITE,0)}
   val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
   head.addView(txt("Мои заметки",20,true,0xFF17243A.toInt()),LinearLayout.LayoutParams(0,-2,1f))
   head.addView(actionChip("＋",false){editNote(null);})
@@ -173,7 +192,7 @@ class MainActivity:AppCompatActivity(){
    actions.addView(actionChip("Удалить",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()})
    card.addView(actions);content.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
   }
-  popup=PopupWindow(panel,dp(310),-1,true).apply{elevation=dp(18).toFloat();setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.WHITE));isOutsideTouchable=true;animationStyle=android.R.style.Animation_Activity}
+  popup=PopupWindow(panel,dp(310),-1,true).apply{elevation=dp(18).toFloat();setBackgroundDrawable(surfaceDrawable(Color.WHITE,0));isOutsideTouchable=true;animationStyle=android.R.style.Animation_Activity}
   popup.showAtLocation(findViewById(android.R.id.content),Gravity.END or Gravity.TOP,0,0)
   panel.startAnimation(TranslateAnimation(dp(310).toFloat(),0f,0f,0f).apply{duration=220;fillAfter=true})
  }
@@ -182,19 +201,22 @@ class MainActivity:AppCompatActivity(){
   val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
   panel.addView(txt(if(old==null)"Новая заметка" else "Изменить заметку",21,true,0xFF17243A.toInt()))
   panel.addView(txt("Сохрани важную мысль — она останется на телефоне.",13,false,0xFF8190A3.toInt()).apply{setPadding(0,dp(5),0,dp(14))})
-  val title=EditText(this).apply{hint="Название заметки";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
-  val body=EditText(this).apply{hint="Напиши здесь свою заметку…";setText(old?.body?:"");textSize=15f;minLines=4;gravity=Gravity.TOP;background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
+  val title=EditText(this).apply{hint="Название заметки";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setTextColor(resolveTextColor(0xFF243247.toInt()));setHintTextColor(themed(0xFF8995A6.toInt(),0xFF9BAAC0.toInt()));setPadding(dp(14),dp(12),dp(14),dp(12))}
+  val body=EditText(this).apply{hint="Напиши здесь свою заметку…";setText(old?.body?:"");textSize=15f;minLines=4;gravity=Gravity.TOP;background=rounded(0xFFF2F6FC.toInt(),14);setTextColor(resolveTextColor(0xFF243247.toInt()));setHintTextColor(themed(0xFF8995A6.toInt(),0xFF9BAAC0.toInt()));setPadding(dp(14),dp(12),dp(14),dp(12))}
   panel.addView(title);panel.addView(body,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
   val footer=LinearLayout(this).apply{gravity=Gravity.END;setPadding(0,dp(16),0,0)}
   footer.addView(actionChip("Отмена",false){dialog.dismiss()})
   footer.addView(actionChip("Сохранить",false){val t=title.text.toString().trim();val b=body.text.toString().trim();if(t.isEmpty()&&b.isEmpty()){title.error="Напиши хотя бы что-нибудь";return@actionChip};val n=MiniNote(old?.id?:System.currentTimeMillis(),t.ifEmpty{"Без названия"},b,System.currentTimeMillis());if(old!=null)notes.removeAll{it.id==old.id};notes.add(n);saveNotes();dialog.dismiss();Toast.makeText(this,"Заметка сохранена",Toast.LENGTH_SHORT).show()})
   panel.addView(footer);dialog.setContentView(panel);styleDialog(dialog);dialog.show();styleDialog(dialog)
  }
- private fun rounded(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
+ private fun rounded(color:Int,radius:Int)=surfaceDrawable(color,radius)
  private fun styleDialog(dialog:Dialog){dialog.window?.let{it.setBackgroundDrawableResource(android.R.color.transparent);it.setLayout((resources.displayMetrics.widthPixels-dp(36)).coerceAtLeast(dp(280)),-2);it.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);it.setDimAmount(0.48f)}}
  private fun dp(v:Int)= (v*resources.displayMetrics.density).toInt()
- private fun pill(color:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(18).toFloat()}
- private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(c);if(b)setTypeface(typeface,Typeface.BOLD)}
+ private fun pill(color:Int):GradientDrawable {
+  val fill=if(darkMode && (Color.red(color)>220 && Color.green(color)>220 && Color.blue(color)>220)) 0xFF2A394C.toInt() else if(darkMode && Color.red(color)>220 && Color.green(color)>225 && Color.blue(color)>235) 0xFF2A394C.toInt() else color
+  return GradientDrawable().apply{setColor(if(glassMode) Color.argb(if(darkMode)118 else 145,Color.red(if(darkMode)0xFF26364A.toInt() else fill),Color.green(if(darkMode)0xFF26364A.toInt() else fill),Color.blue(if(darkMode)0xFF26364A.toInt() else fill)) else if(darkMode && fill==color && Color.red(color)>220 && Color.green(color)>220 && Color.blue(color)>220) 0xFF26364A.toInt() else fill);cornerRadius=dp(18).toFloat();if(glassMode)setStroke(dp(1),if(darkMode)0x667EA7D8 else 0x99FFFFFF.toInt())}
+ }
+ private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(resolveTextColor(c));if(b)setTypeface(typeface,Typeface.BOLD)}
  private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{f()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
  private fun edit(old:Habit?){
   val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setPadding(dp(14),dp(12),dp(14),dp(12))}
