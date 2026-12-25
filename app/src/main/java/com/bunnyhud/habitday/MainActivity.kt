@@ -402,7 +402,7 @@ class MainActivity:AppCompatActivity(){
   val scroll=ScrollView(this);val rows=LinearLayout(this).apply{orientation=1};scroll.addView(rows);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
   soundTracks.forEach{track->val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(10),dp(9),dp(8),dp(9));background=pill(themed(0xFFF0F5FB.toInt(),0xFF26364A.toInt()))}
    val info=LinearLayout(this).apply{orientation=1};info.addView(txt(track.title,14,true,themed(0xFF243247.toInt(),0xFFEAF1FA.toInt())));info.addView(txt(track.description,11,false,themed(0xFF718096.toInt(),0xFFAFBBCB.toInt())))
-   row.addView(info,LinearLayout.LayoutParams(0,-2,1f));row.addView(actionChip(if(playingTrack==track.id&&ambientPlayer?.isPlaying==true)"Ⅱ Пауза" else "▶ Слушать",false){playAmbient(track,it)})
+   row.addView(info,LinearLayout.LayoutParams(0,-2,1f));lateinit var playButton:TextView;playButton=actionChip(if(playingTrack==track.id&&ambientPlayer?.isPlaying==true)"Ⅱ Пауза" else "▶ Слушать",false){playAmbient(track,playButton)};row.addView(playButton)
    rows.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
   }
   panel.addView(actionChip("Остановить звук",false){stopAmbient();Toast.makeText(this,"Воспроизведение остановлено",Toast.LENGTH_SHORT).show()}.apply{layoutParams=LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)}})
