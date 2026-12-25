@@ -7,6 +7,10 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT=Path("app/src/main/assets"); AUDIO=ROOT/"audio"; WALL=ROOT/"wallpapers"
 AUDIO.mkdir(parents=True,exist_ok=True); WALL.mkdir(parents=True,exist_ok=True)
 RATE=22050; SECONDS=180; CHUNK=5
+def smooth(values,width):
+ padded=np.pad(values,(width,0))
+ cumulative=np.cumsum(padded,dtype=np.float64)
+ return ((cumulative[width:]-cumulative[:-width])/width).astype(np.float32)
 TRACKS=[("rain_window","rain"),("ocean_evening","ocean"),("forest_morning","forest"),("soft_fire","fire"),("night_crickets","crickets"),("river_stones","river"),("wind_pines","wind"),("cafe_murmur","cafe"),("pink_focus","pink"),("deep_focus","deep"),("summer_meadow","meadow"),("distant_thunder","thunder"),("arctic_wind","arctic"),("space_drift","space")]
 rng=np.random.default_rng(20261225)
 for track,kind in TRACKS:
@@ -17,26 +21,26 @@ for track,kind in TRACKS:
    count=min(CHUNK,SECONDS-start);t=np.arange(start*RATE,(start+count)*RATE,dtype=np.float32)/RATE
    n=len(t);noise=rng.standard_normal(n).astype(np.float32);slow=np.sin(2*np.pi*t/19.0).astype(np.float32)
    if kind in ("rain","thunder","arctic","pink"):
-    soft=np.convolve(noise,np.ones(45,dtype=np.float32)/45,mode="same");y=(noise*.20+soft*.48)*(.72+.18*np.sin(2*np.pi*t/7))
+    soft=smooth(noise,45);y=(noise*.20+soft*.48)*(.72+.18*np.sin(2*np.pi*t/7))
     if kind=="thunder":y+=.16*np.sin(2*np.pi*(36+8*slow)*t)*np.exp(-((t%37)-12)**2/55)
     if kind=="arctic":y+=.10*np.sin(2*np.pi*73*t+slow)
     if kind=="pink":y=soft*1.25
    elif kind in ("ocean","river","wind","forest","meadow"):
-    soft=np.convolve(noise,np.ones(180,dtype=np.float32)/180,mode="same");y=soft*1.7*(.35+.55*(.5+.5*np.sin(2*np.pi*t/(13 if kind=="ocean" else 8))))
+    soft=smooth(noise,180);y=soft*1.7*(.35+.55*(.5+.5*np.sin(2*np.pi*t/(13 if kind=="ocean" else 8))))
     if kind=="river":y+=noise*.07
     if kind in ("forest","meadow"):
      for base in (1.3,2.1,3.7):
       pulse=np.maximum(0,np.sin(2*np.pi*t/(base*7)+start/base))**18;y+=pulse*.16*np.sin(2*np.pi*(1700+base*120)*t)
     if kind=="wind":y+=.09*np.sin(2*np.pi*92*t+slow)
    elif kind=="fire":
-    pops=(rng.random(n)<.0015).astype(np.float32);y=noise*.055+np.convolve(noise,np.ones(24,dtype=np.float32)/24,mode="same")*.42
-    y+=np.convolve(pops,np.ones(220,dtype=np.float32),mode="same")*.12
+    pops=(rng.random(n)<.0015).astype(np.float32);y=noise*.055+smooth(noise,24)*.42
+    y+=smooth(pops,220)*220*.12
    elif kind=="crickets":
     y=noise*.025
     for f,phase in ((3100,0),(3550,1.2),(4200,2.3)):
      pulse=np.maximum(0,np.sin(2*np.pi*t/(.82+phase*.025)+phase))**18;y+=pulse*.12*np.sin(2*np.pi*f*t)
-   elif kind=="cafe":y=np.convolve(noise,np.ones(95,dtype=np.float32)/95,mode="same")*.9+noise*.025+.04*np.sin(2*np.pi*185*t)+.025*np.sin(2*np.pi*247*t)
-   elif kind=="deep":y=.18*np.sin(2*np.pi*55*t)+.12*np.sin(2*np.pi*82.4*t+slow)+np.convolve(noise,np.ones(320,dtype=np.float32)/320,mode="same")*.8
+   elif kind=="cafe":y=smooth(noise,95)*.9+noise*.025+.04*np.sin(2*np.pi*185*t)+.025*np.sin(2*np.pi*247*t)
+   elif kind=="deep":y=.18*np.sin(2*np.pi*55*t)+.12*np.sin(2*np.pi*82.4*t+slow)+smooth(noise,320)*.8
    else:y=.12*np.sin(2*np.pi*(110+4*np.sin(t/11))*t)+.10*np.sin(2*np.pi*164.8*t+slow)+noise*.035
    fade=np.minimum(1,np.minimum((t%SECONDS)/3,(SECONDS-(t%SECONDS))/3));y=np.tanh(y*1.8)*fade*.72
    out.writeframes((np.clip(y,-1,1)*32767).astype("<i2").tobytes())
