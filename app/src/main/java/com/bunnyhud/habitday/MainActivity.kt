@@ -160,25 +160,50 @@ class MainActivity:AppCompatActivity(){
  private fun loadNotes(){notes.clear();val a=JSONArray(prefs.getString("notes","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);notes.add(MiniNote(o.getLong("id"),o.optString("title","Заметка"),o.optString("body",""),o.optLong("updated",0)))}}
  private fun saveNotes(){val a=JSONArray();notes.forEach{n->a.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("updated",n.updated))};prefs.edit().putString("notes",a.toString()).apply()}
  private fun render(){list.removeAllViews();findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE;items.sortedByDescending{it.id}.forEach{h->
-  val card=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(16),dp(18),dp(14));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),20);elevation=dp(2).toFloat()}
-  val now=System.currentTimeMillis();val day=((now-h.start).coerceAtLeast(0)/86400000L)+1;val left=((h.end-now).coerceAtLeast(0)/86400000L);val pct=(((now-h.start).coerceAtLeast(0).toDouble()/(h.end-h.start).coerceAtLeast(1))*100).toInt().coerceIn(0,100)
-  card.addView(txt(h.title,19,true,themed(0xFF202633.toInt(),0xFFF0F4FA.toInt())))
-  val badge=txt("ДЕНЬ $day",12,true,blue);badge.background=pill(0xFFE7F2FF.toInt());badge.setPadding(dp(10),dp(5),dp(10),dp(5));card.addView(badge,LinearLayout.LayoutParams(-2,-2).apply{topMargin=dp(8)})
-  card.addView(txt("Осталось $left дн.",14,false,themed(0xFF7C8798.toInt(),0xFFAFBBCB.toInt())).apply{setPadding(0,dp(9),0,dp(8))})
-  val progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(blue);progressBackgroundTintList=android.content.res.ColorStateList.valueOf(0xFFE7EDF5.toInt())}
-  card.addView(progress,LinearLayout.LayoutParams(-1,dp(7)))
-  card.addView(txt("$pct%  ·  "+fmt.format(Date(h.start))+" — "+fmt.format(Date(h.end)),12,false,0xFF8A94A3.toInt()).apply{setPadding(0,dp(8),0,dp(10))})
-  val row=LinearLayout(this).apply{gravity=Gravity.END;orientation=0}
+  val card=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(16));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),24);elevation=dp(3).toFloat()}
+  val now=System.currentTimeMillis()
+  val day=((now-h.start).coerceAtLeast(0)/86400000L)+1
+  val left=((h.end-now).coerceAtLeast(0)/86400000L)
+  val pct=(((now-h.start).coerceAtLeast(0).toDouble()/(h.end-h.start).coerceAtLeast(1))*100).toInt().coerceIn(0,100)
+  val heading=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+  heading.addView(txt(h.title,18,true,themed(0xFF202633.toInt(),0xFFF0F4FA.toInt())),LinearLayout.LayoutParams(0,-2,1f))
+  val badge=txt("ДЕНЬ $day",10,true,blue).apply{background=pill(0xFFE7F2FF.toInt());setPadding(dp(10),dp(7),dp(10),dp(7))}
+  heading.addView(badge)
+  card.addView(heading)
+  card.addView(txt("Осталось $left дн.  ·  $pct% пройдено",13,false,themed(0xFF718096.toInt(),0xFFAFBBCB.toInt())).apply{setPadding(0,dp(12),0,dp(10))})
+  val progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=pct;progressTintList=android.content.res.ColorStateList.valueOf(blue);progressBackgroundTintList=android.content.res.ColorStateList.valueOf(if(darkMode)0xFF34445A.toInt() else 0xFFE7EDF5.toInt())}
+  card.addView(progress,LinearLayout.LayoutParams(-1,dp(8)))
+  card.addView(txt(fmt.format(Date(h.start))+"  —  "+fmt.format(Date(h.end))+"   •   "+String.format(Locale.getDefault(),"%02d:%02d",h.hour,h.minute),11,false,themed(0xFF8994A5.toInt(),0xFF9BAAC0.toInt())).apply{setPadding(0,dp(10),0,dp(14))})
+  val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;orientation=0}
   val today=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis
   val marked=h.completed.contains(today)
-  row.addView(actionChip(if(marked)"✓ Сегодня отмечено" else "✓ Отметить сегодня",false){
+  val mark=actionChip(if(marked)"✓ Отмечено" else "✓ Отметить сегодня",false){
    val updated=if(marked)h.copy(completed=h.completed.filter{it!=today}) else h.copy(completed=h.completed+today)
    val index=items.indexOfFirst{it.id==h.id};if(index>=0)items[index]=updated
    save();render()
-  })
-  row.addView(actionChip("Изменить",false){edit(h)})
-  row.addView(actionChip("Удалить",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()})
-  card.addView(row);list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
+  }.apply{
+   textSize=12f
+   setTextColor(if(marked)Color.WHITE else blue)
+   background=if(marked)rounded(0xFF168B68.toInt(),15) else rounded(if(darkMode)0xFF263B55.toInt() else 0xFFEAF3FF.toInt(),15)
+   layoutParams=LinearLayout.LayoutParams(0,dp(48),1f).apply{rightMargin=dp(8)}
+  }
+  val editButton=actionChip("✎",false){edit(h)}.apply{
+   textSize=20f
+   background=rounded(if(darkMode)0xFF263B55.toInt() else 0xFFEAF3FF.toInt(),15)
+   contentDescription="Изменить цель"
+   layoutParams=LinearLayout.LayoutParams(dp(50),dp(48)).apply{rightMargin=dp(8)}
+  }
+  val deleteButton=actionChip("▤",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()}.apply{
+   text="⌫"
+   textSize=23f
+   setTextColor(0xFFD94A55.toInt())
+   background=rounded(if(darkMode)0xFF482B36.toInt() else 0xFFFFE9EC.toInt(),15)
+   contentDescription="Удалить цель"
+   layoutParams=LinearLayout.LayoutParams(dp(50),dp(48))
+  }
+  row.addView(mark);row.addView(editButton);row.addView(deleteButton)
+  card.addView(row)
+  list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(14)})
  }}
  private fun showAbout(){
   val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
