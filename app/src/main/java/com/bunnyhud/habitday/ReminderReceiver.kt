@@ -17,8 +17,10 @@ class ReminderReceiver:BroadcastReceiver(){
   if(test)return
   val next=Intent(c,ReminderReceiver::class.java).putExtra("id",id).putExtra("title",title).putExtra("start",start).putExtra("end",end).putExtra("hour",i.getIntExtra("hour",9)).putExtra("minute",i.getIntExtra("minute",0))
   val p=PendingIntent.getBroadcast(c,id.toInt(),next,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-  val cal=Calendar.getInstance().apply{timeInMillis=System.currentTimeMillis()+86400000L;set(Calendar.HOUR_OF_DAY,i.getIntExtra("hour",9));set(Calendar.MINUTE,i.getIntExtra("minute",0));set(Calendar.SECOND,0)}
+  val now=System.currentTimeMillis()
+  val cal=Calendar.getInstance().apply{timeInMillis=now;set(Calendar.HOUR_OF_DAY,i.getIntExtra("hour",9));set(Calendar.MINUTE,i.getIntExtra("minute",0));set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0);if(timeInMillis<=now)add(Calendar.DAY_OF_YEAR,1)}
+  if(cal.timeInMillis>end)return
   val a=c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-  if(android.os.Build.VERSION.SDK_INT<31||a.canScheduleExactAlarms())a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.timeInMillis,p)
+  if(android.os.Build.VERSION.SDK_INT>=31&&!a.canScheduleExactAlarms())a.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.timeInMillis,p) else a.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.timeInMillis,p)
  }
 }
