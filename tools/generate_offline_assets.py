@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 ROOT=Path("app/src/main/assets"); AUDIO=ROOT/"audio"; WALL=ROOT/"wallpapers"
 AUDIO.mkdir(parents=True,exist_ok=True); WALL.mkdir(parents=True,exist_ok=True)
-RATE=22050; SECONDS=180; CHUNK=5
+RATE=22050; SECONDS=152; CHUNK=5
 def smooth(values,width):
  padded=np.pad(values,(width,0))
  cumulative=np.cumsum(padded,dtype=np.float64)
