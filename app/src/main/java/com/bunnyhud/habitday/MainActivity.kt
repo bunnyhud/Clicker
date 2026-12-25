@@ -30,6 +30,7 @@ class MainActivity:AppCompatActivity(){
  private val prefs by lazy{getSharedPreferences("habits",MODE_PRIVATE)}
  private val items=mutableListOf<Habit>()
  private val notes=mutableListOf<MiniNote>()
+ private var notesPopup:PopupWindow?=null
  private lateinit var list:LinearLayout
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
@@ -89,14 +90,36 @@ class MainActivity:AppCompatActivity(){
  override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
   findViewById<View>(R.id.themeButton).setOnClickListener{animateThemeToggle(it)}
-  findViewById<View>(R.id.liquidButton).setOnClickListener{val v=it;v.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.55f).setDuration(100).withEndAction{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate();overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out)}.start()}
+  findViewById<View>(R.id.liquidButton).setOnClickListener{val v=it;v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).withEndAction{v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(180).setInterpolator(android.view.animation.OvershootInterpolator(2.4f)).withEndAction{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate();overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out)}.start()}.start()}
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
   findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
+  findViewById<View>(R.id.statsButton).setOnClickListener{showStats()}
+  findViewById<View>(R.id.calendarButton).setOnClickListener{showCalendar()}
+  findViewById<View>(R.id.achievementsButton).setOnClickListener{showAchievements()}
+  findViewById<View>(R.id.backupButton).setOnClickListener{shareBackup()}
+  findViewById<View>(R.id.navHome).setOnClickListener{setBottomNavActive(R.id.navHome)}
+  findViewById<View>(R.id.navNotes).setOnClickListener{setBottomNavActive(R.id.navNotes);showNotesDrawer()}
+  findViewById<View>(R.id.navCalendar).setOnClickListener{setBottomNavActive(R.id.navCalendar);showCalendar()}
+  findViewById<View>(R.id.navStats).setOnClickListener{setBottomNavActive(R.id.navStats);showStats()}
+  setBottomNavActive(R.id.navHome)
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4)
   applyTheme()
   render()
   checkForUpdates()
+ }
+ private fun setBottomNavActive(activeId:Int){
+  val ids=listOf(R.id.navHome,R.id.navNotes,R.id.navCalendar,R.id.navStats)
+  ids.forEach{id->
+   val v=findViewById<TextView>(id)
+   val selected=id==activeId
+   v.setTextColor(if(selected)blue else themed(0xFF8491A3.toInt(),0xFF9BAAC0.toInt()))
+   v.background=if(selected)surfaceDrawable(themed(0xFFEAF3FF.toInt(),0xFF263B55.toInt()),16) else android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+   v.alpha=if(selected)1f else 0.78f
+   v.animate().cancel()
+   v.scaleX=1f;v.scaleY=1f
+   if(selected)v.animate().scaleX(1.05f).scaleY(1.05f).setDuration(150).setInterpolator(android.view.animation.OvershootInterpolator(2f)).withEndAction{v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()}.start()
+  }
  }
  override fun onResume(){super.onResume();if(::list.isInitialized)items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)};if(::list.isInitialized)checkDownloadedUpdate()}
  @Suppress("DEPRECATION")
@@ -177,9 +200,51 @@ class MainActivity:AppCompatActivity(){
    save();render()
   })
   row.addView(actionChip("Изменить",false){edit(h)})
-  row.addView(actionChip("Удалить",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()})
-  card.addView(row);list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
+  row.addView(actionChip("🗑",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()}.apply{contentDescription="Удалить привычку";textSize=20f;setPadding(dp(13),dp(6),dp(13),dp(6))})
+  card.addView(row)
+  list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
+  card.alpha=0f;card.translationY=dp(12).toFloat()
+  card.animate().alpha(1f).translationY(0f).setDuration(260).setStartDelay((list.childCount*35L).coerceAtMost(210L)).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
  }}
+
+ private fun showStats(){
+  val total=items.size
+  val marked=items.sumOf{it.completed.size}
+  val active=items.count{it.end>=System.currentTimeMillis()}
+  val d=Dialog(this)
+  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(22),dp(22),dp(18));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),24)}
+  box.addView(txt("Твоя статистика",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  box.addView(txt("Всего привычек: $total",16,true,blue).apply{setPadding(0,dp(14),0,dp(8))})
+  box.addView(txt("Активных целей: $active",16,true,blue).apply{setPadding(0,dp(8),0,dp(8))})
+  box.addView(txt("Отмечено дней: $marked",16,true,blue).apply{setPadding(0,dp(8),0,dp(8))})
+  box.addView(actionChip("Закрыть",false){d.dismiss()})
+  d.setContentView(box);d.show();styleDialog(d)
+ }
+ private fun showAchievements(){
+  val count=items.sumOf{it.completed.size}
+  val goals=listOf(Triple("Первый шаг","Сделай первую отметку",count>=1),Triple("Неделя в деле","Собери 7 отметок",count>=7),Triple("Месяц постоянства","Собери 30 отметок",count>=30),Triple("Создатель целей","Создай 3 привычки",items.size>=3))
+  val d=Dialog(this);val box=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(22),dp(22),dp(18));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),24)}
+  box.addView(txt("Достижения",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  goals.forEach{(name,desc,done)->box.addView(txt((if(done)"🏆  " else "🔒  ")+name,16,true,if(done)blue else 0xFF8190A3.toInt()).apply{setPadding(0,dp(12),0,dp(2))});box.addView(txt(desc,12,false,0xFF8190A3.toInt()))}
+  box.addView(actionChip("Готово",false){d.dismiss()}.apply{layoutParams=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(14)}})
+  d.setContentView(box);d.show();styleDialog(d)
+ }
+ private fun showCalendar(){
+  val month=Calendar.getInstance();val d=Dialog(this)
+  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(16),dp(14),dp(14));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),22)}
+  val header=txt("",17,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt()))
+  val grid=GridLayout(this).apply{columnCount=7}
+  fun draw(){header.text=SimpleDateFormat("LLLL yyyy",Locale("ru")).format(month.time).replaceFirstChar{it.uppercase()};grid.removeAllViews();listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach{grid.addView(txt(it,10,true,0xFF8190A3.toInt()).apply{gravity=Gravity.CENTER},GridLayout.LayoutParams().apply{width=dp(38);height=dp(28)})};val first=month.clone() as Calendar;first.set(Calendar.DAY_OF_MONTH,1);repeat((first.get(Calendar.DAY_OF_WEEK)+5)%7){grid.addView(View(this),GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})};for(day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)){val dayCal=month.clone() as Calendar;dayCal.set(Calendar.DAY_OF_MONTH,day);val stamp=dayCal.apply{set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis;val done=items.any{it.completed.contains(stamp)};val cell=txt(if(done)"$day •" else "$day",12,true,if(done)blue else themed(0xFF243247.toInt(),0xFFE0E8F2.toInt())).apply{gravity=Gravity.CENTER};grid.addView(cell,GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})}}
+  val nav=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;addView(actionChip("‹",false){month.add(Calendar.MONTH,-1);draw()});addView(header,LinearLayout.LayoutParams(0,-2,1f));addView(actionChip("›",false){month.add(Calendar.MONTH,1);draw()})}
+  box.addView(nav);box.addView(grid);box.addView(txt("Синяя точка — день с выполненной привычкой.",11,false,0xFF8190A3.toInt()).apply{setPadding(0,dp(8),0,dp(8))});box.addView(actionChip("Закрыть",false){d.dismiss()})
+  draw();d.setContentView(box);d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent);d.window?.setLayout((resources.displayMetrics.widthPixels-dp(30)).coerceAtLeast(dp(280)),-2)
+ }
+ private fun shareBackup(){
+  val data=JSONObject().put("version",1).put("habits",JSONArray(prefs.getString("items","[]"))).put("notes",JSONArray(prefs.getString("notes","[]"))).toString(2)
+  val send=Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT,"Резервная копия — День за днём").putExtra(Intent.EXTRA_TEXT,data)
+  startActivity(Intent.createChooser(send,"Сохранить резервную копию"))
+ }
+
  private fun showAbout(){
   val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
   panel.addView(txt("О приложении",21,true,0xFF17243A.toInt()))
@@ -215,12 +280,16 @@ class MainActivity:AppCompatActivity(){
    card.addView(txt(n.body,12,false,0xFF718096.toInt()).apply{maxLines=3;setPadding(0,dp(5),0,dp(6))})
    val actions=LinearLayout(this).apply{gravity=Gravity.END}
    actions.addView(actionChip("Открыть",false){editNote(n)})
-   actions.addView(actionChip("Удалить",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()})
+   actions.addView(actionChip("🗑",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()}.apply{contentDescription="Удалить заметку";textSize=18f;setPadding(dp(12),dp(7),dp(12),dp(7))})
    card.addView(actions);content.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+   card.alpha=0f;card.translationY=dp(10).toFloat()
+   card.animate().alpha(1f).translationY(0f).setDuration(240).setStartDelay((content.childCount*35L).coerceAtMost(180L)).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
   }
   popup=PopupWindow(panel,dp(310),-1,true).apply{elevation=dp(18).toFloat();setBackgroundDrawable(surfaceDrawable(Color.WHITE,0));isOutsideTouchable=true;animationStyle=android.R.style.Animation_Activity}
+  notesPopup=popup
   popup.showAtLocation(findViewById(android.R.id.content),Gravity.END or Gravity.TOP,0,0)
-  panel.startAnimation(TranslateAnimation(dp(310).toFloat(),0f,0f,0f).apply{duration=220;fillAfter=true})
+  panel.translationX=dp(310).toFloat()
+  panel.animate().translationX(0f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(0.82f)).start()
  }
  private fun editNote(old:MiniNote?){
   val dialog=Dialog(this)
@@ -232,7 +301,7 @@ class MainActivity:AppCompatActivity(){
   panel.addView(title);panel.addView(body,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
   val footer=LinearLayout(this).apply{gravity=Gravity.END;setPadding(0,dp(16),0,0)}
   footer.addView(actionChip("Отмена",false){dialog.dismiss()})
-  footer.addView(actionChip("Сохранить",false){val t=title.text.toString().trim();val b=body.text.toString().trim();if(t.isEmpty()&&b.isEmpty()){title.error="Напиши хотя бы что-нибудь";return@actionChip};val n=MiniNote(old?.id?:System.currentTimeMillis(),t.ifEmpty{"Без названия"},b,System.currentTimeMillis());if(old!=null)notes.removeAll{it.id==old.id};notes.add(n);saveNotes();dialog.dismiss();Toast.makeText(this,"Заметка сохранена",Toast.LENGTH_SHORT).show()})
+  footer.addView(actionChip("Сохранить",false){val t=title.text.toString().trim();val b=body.text.toString().trim();if(t.isEmpty()&&b.isEmpty()){title.error="Напиши хотя бы что-нибудь";return@actionChip};val n=MiniNote(old?.id?:System.currentTimeMillis(),t.ifEmpty{"Без названия"},b,System.currentTimeMillis());if(old!=null)notes.removeAll{it.id==old.id};notes.add(n);saveNotes();val reopen=notesPopup?.isShowing==true;notesPopup?.dismiss();dialog.dismiss();if(reopen)showNotesDrawer();Toast.makeText(this,"Заметка сохранена",Toast.LENGTH_SHORT).show()})
   panel.addView(footer);dialog.setContentView(panel);styleDialog(dialog);dialog.show();styleDialog(dialog)
  }
  private fun rounded(color:Int,radius:Int)=surfaceDrawable(color,radius)
@@ -243,7 +312,7 @@ class MainActivity:AppCompatActivity(){
   return GradientDrawable().apply{setColor(if(glassMode) Color.argb(if(darkMode)118 else 145,Color.red(if(darkMode)0xFF26364A.toInt() else fill),Color.green(if(darkMode)0xFF26364A.toInt() else fill),Color.blue(if(darkMode)0xFF26364A.toInt() else fill)) else if(darkMode && fill==color && Color.red(color)>220 && Color.green(color)>220 && Color.blue(color)>220) 0xFF26364A.toInt() else fill);cornerRadius=dp(18).toFloat();if(glassMode)setStroke(dp(1),if(darkMode)0x667EA7D8 else 0x99FFFFFF.toInt())}
  }
  private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(resolveTextColor(c));if(b)setTypeface(typeface,Typeface.BOLD)}
- private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{f()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
+ private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{animate().cancel();scaleX=1f;scaleY=1f;animate().scaleX(0.94f).scaleY(0.94f).setDuration(75).withEndAction{animate().scaleX(1f).scaleY(1f).setDuration(190).setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start();f()}.start()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
  private fun edit(old:Habit?){
   val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setTextColor(resolveTextColor(0xFF243247.toInt()));setHintTextColor(themed(0xFF8995A6.toInt(),0xFF9BAAC0.toInt()));setPadding(dp(14),dp(12),dp(14),dp(12))}
   val st=Calendar.getInstance().apply{timeInMillis=old?.start?:System.currentTimeMillis()}
