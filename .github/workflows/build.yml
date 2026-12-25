@@ -17,6 +17,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Generate original offline media library
+        run: |
+          python3 -m pip install --quiet numpy pillow
+          python3 tools/generate_offline_assets.py
       # Release builds use the same persistent keystore for every app update.
       # Rebuild trigger after signing secrets were configured.
       - name: Prepare persistent signing key

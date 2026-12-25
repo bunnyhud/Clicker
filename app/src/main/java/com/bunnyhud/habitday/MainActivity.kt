@@ -15,6 +15,9 @@ import android.text.style.ClickableSpan
 import android.text.method.LinkMovementMethod
 import android.net.Uri
 import android.app.DownloadManager
+import android.media.MediaPlayer
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.os.Environment
 import androidx.core.content.FileProvider
 import java.io.File
@@ -33,6 +36,8 @@ class MainActivity:AppCompatActivity(){
  private lateinit var list:LinearLayout
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
+ private var ambientPlayer:MediaPlayer?=null
+ private var playingTrack:String?=null
  private val darkMode get()=prefs.getBoolean("dark_mode",false)
  private val glassMode get()=prefs.getBoolean("liquid_glass",false)
  private fun themed(light:Int,dark:Int)=if(darkMode)dark else light
@@ -95,10 +100,12 @@ class MainActivity:AppCompatActivity(){
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4)
   applyTheme()
+  applySavedWallpaper()
   render()
   checkForUpdates()
  }
  override fun onResume(){super.onResume();if(::list.isInitialized)items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)};if(::list.isInitialized)checkDownloadedUpdate()}
+ override fun onDestroy(){stopAmbient();super.onDestroy()}
  @Suppress("DEPRECATION")
  private fun checkForUpdates(){
   val packageInfo=packageManager.getPackageInfo(packageName,0)
@@ -236,6 +243,11 @@ class MainActivity:AppCompatActivity(){
   toolsRow.addView(actionChip("📊 Статистика",false){showStatsDialog()})
   toolsRow.addView(actionChip("▦ Календарь",false){showCalendarDialog()})
   panel.addView(toolsRow)
+  val libraryRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+  libraryRow.addView(actionChip("🎧 Звуки",false){showSoundLibrary()})
+  libraryRow.addView(actionChip("✦ Планы",false){showPlanLibrary()})
+  libraryRow.addView(actionChip("🎨 Обои",false){showWallpaperLibrary()})
+  panel.addView(libraryRow.apply{setPadding(0,dp(4),0,dp(8))})
   val backupRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
   backupRow.addView(actionChip("Экспорт копии",false){copyBackup()})
   backupRow.addView(actionChip("Импорт копии",false){importBackup()})
@@ -360,6 +372,94 @@ class MainActivity:AppCompatActivity(){
      Toast.makeText(this,"Копия успешно восстановлена",Toast.LENGTH_LONG).show()
     }catch(e:Exception){Toast.makeText(this,"Не удалось восстановить копию: проверь JSON",Toast.LENGTH_LONG).show()}
    }.show()
+ }
+
+
+ private data class SoundTrack(val id:String,val title:String,val description:String)
+ private val soundTracks=listOf(
+  SoundTrack("rain_window","Дождь за окном","Мягкий дождь по стеклу"),SoundTrack("ocean_evening","Тихий океан","Ровные морские волны"),
+  SoundTrack("forest_morning","Утренний лес","Лесной воздух и птицы"),SoundTrack("soft_fire","Тёплый камин","Уютное потрескивание"),
+  SoundTrack("night_crickets","Ночной сад","Сверчки в летнем саду"),SoundTrack("river_stones","Горная река","Течение воды по камням"),
+  SoundTrack("wind_pines","Ветер в соснах","Спокойный шелест хвои"),SoundTrack("cafe_murmur","Тихое кафе","Ненавязчивый фоновый гул"),
+  SoundTrack("pink_focus","Розовый шум","Мягкий шум для концентрации"),SoundTrack("deep_focus","Глубокий фокус","Низкий ровный звуковой фон"),
+  SoundTrack("summer_meadow","Летний луг","Насекомые и лёгкий ветер"),SoundTrack("distant_thunder","Дальний гром","Дождливая атмосфера вдали"),
+  SoundTrack("arctic_wind","Полярный ветер","Широкий холодный воздушный шум"),SoundTrack("space_drift","Космический дрейф","Абстрактный электронный эмбиент")
+ )
+ private fun stopAmbient(){try{ambientPlayer?.stop()}catch(_:Exception){};try{ambientPlayer?.release()}catch(_:Exception){};ambientPlayer=null;playingTrack=null}
+ private fun playAmbient(track:SoundTrack,button:TextView){
+  if(playingTrack==track.id&&ambientPlayer?.isPlaying==true){stopAmbient();button.text="▶ Слушать";return}
+  stopAmbient()
+  try{val afd=assets.openFd("audio/"+track.id+".wav");val mp=MediaPlayer();mp.setDataSource(afd.fileDescriptor,afd.startOffset,afd.length);afd.close();mp.isLooping=true
+   mp.setOnPreparedListener{it.start();playingTrack=track.id;button.text="Ⅱ Пауза"}
+   mp.prepareAsync();ambientPlayer=mp
+   Toast.makeText(this,"Загрузка звуковой дорожки…",Toast.LENGTH_SHORT).show()
+  }catch(e:Exception){Toast.makeText(this,"Не удалось открыть аудио. Попробуй ещё раз.",Toast.LENGTH_LONG).show();stopAmbient()}
+ }
+ private fun showSoundLibrary(){
+  val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(16));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),22)}
+  panel.addView(txt("Офлайн-звуки",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  panel.addView(txt("14 оригинальных звуковых пейзажей. Работают без интернета и повторяются по кругу.",12,false,themed(0xFF718096.toInt(),0xFFB7C4D5.toInt())).apply{setPadding(0,dp(6),0,dp(12))})
+  val scroll=ScrollView(this);val rows=LinearLayout(this).apply{orientation=1};scroll.addView(rows);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+  soundTracks.forEach{track->val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(10),dp(9),dp(8),dp(9));background=pill(themed(0xFFF0F5FB.toInt(),0xFF26364A.toInt()))}
+   val info=LinearLayout(this).apply{orientation=1};info.addView(txt(track.title,14,true,themed(0xFF243247.toInt(),0xFFEAF1FA.toInt())));info.addView(txt(track.description,11,false,themed(0xFF718096.toInt(),0xFFAFBBCB.toInt())))
+   row.addView(info,LinearLayout.LayoutParams(0,-2,1f));row.addView(actionChip(if(playingTrack==track.id&&ambientPlayer?.isPlaying==true)"Ⅱ Пауза" else "▶ Слушать",false){playAmbient(track,it)})
+   rows.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+  }
+  panel.addView(actionChip("Остановить звук",false){stopAmbient();Toast.makeText(this,"Воспроизведение остановлено",Toast.LENGTH_SHORT).show()}.apply{layoutParams=LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)}})
+  panel.addView(actionChip("Закрыть",false){d.dismiss()}.apply{layoutParams=LinearLayout.LayoutParams(-1,dp(42)).apply{topMargin=dp(5)}})
+  d.setContentView(panel);d.show();styleDialog(d);d.window?.setLayout((resources.displayMetrics.widthPixels-dp(28)).coerceAtLeast(dp(290)),(resources.displayMetrics.heightPixels-dp(100)).coerceAtLeast(dp(420)))
+ }
+ private data class HabitPlan(val title:String,val description:String,val days:Int)
+ private val habitPlans=listOf(
+  HabitPlan("Чтение","10 минут спокойного чтения",7),HabitPlan("Вода и паузы","Регулярные перерывы в течение дня",7),
+  HabitPlan("Порядок вокруг","Небольшая уборка одного места",7),HabitPlan("Дневник мыслей","Записывать одну мысль за день",7),
+  HabitPlan("Язык каждый день","Повторять несколько новых слов",14),HabitPlan("Рисование","Небольшой творческий набросок",14),
+  HabitPlan("Прогулка","Время на свежем воздухе",14),HabitPlan("Цифровой порядок","Разобрать файлы и уведомления",14),
+  HabitPlan("Утреннее планирование","Записать три главных дела",14),HabitPlan("Новый навык","Практиковаться понемногу",30),
+  HabitPlan("Музыкальная практика","Время любимому инструменту",30),HabitPlan("Осознанный отдых","Выделить время без спешки",30),
+  HabitPlan("Благодарность","Записать хорошее событие дня",30),HabitPlan("Творческий проект","Продвигать личный проект шаг за шагом",30),
+  HabitPlan("Повторение знаний","Коротко повторять изученное",30),HabitPlan("Планирование недели","Подвести итоги и наметить следующий шаг",30)
+ )
+ private fun showPlanLibrary(){
+  val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(16));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),22)}
+  panel.addView(txt("Библиотека планов",21,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  panel.addView(txt("Готовые идеи на 7, 14 и 30 дней. Добавление создаст цель и ежедневное напоминание в 09:00.",12,false,themed(0xFF718096.toInt(),0xFFB7C4D5.toInt())).apply{setPadding(0,dp(6),0,dp(12))})
+  val scroll=ScrollView(this);val rows=LinearLayout(this).apply{orientation=1};scroll.addView(rows);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+  habitPlans.forEach{plan->val card=LinearLayout(this).apply{orientation=1;setPadding(dp(12),dp(10),dp(12),dp(10));background=pill(themed(0xFFF0F5FB.toInt(),0xFF26364A.toInt()))}
+   card.addView(txt(plan.title,14,true,themed(0xFF243247.toInt(),0xFFEAF1FA.toInt())))
+   card.addView(txt(plan.description+" · "+plan.days+" дней",11,false,themed(0xFF718096.toInt(),0xFFAFBBCB.toInt())).apply{setPadding(0,dp(3),0,dp(7))})
+   card.addView(actionChip("Добавить план",false){val start=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}
+    val end=(start.clone() as Calendar).apply{add(Calendar.DAY_OF_YEAR,plan.days)}
+    val h=Habit(System.currentTimeMillis(),plan.title,start.timeInMillis,end.timeInMillis,9,0);items.add(h);save();schedule(h);render();d.dismiss()
+    Toast.makeText(this,"План «"+plan.title+"» добавлен",Toast.LENGTH_SHORT).show()})
+   rows.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(8)})
+  }
+  panel.addView(actionChip("Закрыть",false){d.dismiss()}.apply{layoutParams=LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)}})
+  d.setContentView(panel);d.show();styleDialog(d);d.window?.setLayout((resources.displayMetrics.widthPixels-dp(28)).coerceAtLeast(dp(290)),(resources.displayMetrics.heightPixels-dp(100)).coerceAtLeast(dp(420)))
+ }
+ private val wallpapers=listOf("aurora","ocean","sunrise","forest","violet","desert","mountain","night","pastel","emerald","cosmos","dawn")
+ private fun applyWallpaper(id:String){
+  try{val bitmap=assets.open("wallpapers/"+id+".jpg").use{BitmapFactory.decodeStream(it)}
+   val root=findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0);root.background=BitmapDrawable(resources,bitmap);prefs.edit().putString("wallpaper",id).apply()
+  }catch(e:Exception){Toast.makeText(this,"Не удалось применить фон",Toast.LENGTH_SHORT).show()}
+ }
+ private fun applySavedWallpaper(){val id=prefs.getString("wallpaper","")?: "";if(id.isNotEmpty())applyWallpaper(id)}
+ private fun showWallpaperLibrary(){
+  val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(16));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),22)}
+  panel.addView(txt("Галерея обоев",21,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  panel.addView(txt("12 оригинальных фонов, сохранённых в приложении.",12,false,themed(0xFF718096.toInt(),0xFFB7C4D5.toInt())).apply{setPadding(0,dp(5),0,dp(12))})
+  val scroll=ScrollView(this);val rows=LinearLayout(this).apply{orientation=1};scroll.addView(rows);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
+  val names=listOf("aurora" to "Северное сияние","ocean" to "Океан","sunrise" to "Рассвет","forest" to "Лес","violet" to "Фиолетовый вечер","desert" to "Песчаные дюны","mountain" to "Горы","night" to "Звёздная ночь","pastel" to "Пастель","emerald" to "Изумруд","cosmos" to "Космос","dawn" to "Раннее утро")
+  names.forEach{pair->val id=pair.first;val title=pair.second
+   val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL;setPadding(dp(8),dp(7),dp(8),dp(7));background=pill(themed(0xFFF0F5FB.toInt(),0xFF26364A.toInt()))}
+   val image=ImageView(this).apply{layoutParams=LinearLayout.LayoutParams(dp(54),dp(76));scaleType=ImageView.ScaleType.CENTER_CROP;setImageDrawable(BitmapDrawable(resources,assets.open("wallpapers/"+id+".jpg").use{BitmapFactory.decodeStream(it)}))}
+   row.addView(image);row.addView(txt(title,13,true,themed(0xFF243247.toInt(),0xFFEAF1FA.toInt())).apply{setPadding(dp(10),0,0,0);layoutParams=LinearLayout.LayoutParams(0,-2,1f)})
+   row.addView(actionChip("Применить",false){applyWallpaper(id);d.dismiss();Toast.makeText(this,"Фон изменён",Toast.LENGTH_SHORT).show()})
+   rows.addView(row,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(7)})
+  }
+  panel.addView(actionChip("Сбросить фон",false){prefs.edit().remove("wallpaper").apply();findViewById<android.view.ViewGroup>(android.R.id.content).getChildAt(0).setBackgroundColor(themed(0xFFF4F7FC.toInt(),0xFF101722.toInt()));d.dismiss()})
+  panel.addView(actionChip("Закрыть",false){d.dismiss()})
+  d.setContentView(panel);d.show();styleDialog(d);d.window?.setLayout((resources.displayMetrics.widthPixels-dp(28)).coerceAtLeast(dp(290)),(resources.displayMetrics.heightPixels-dp(100)).coerceAtLeast(dp(420)))
  }
 
  private fun rounded(color:Int,radius:Int)=surfaceDrawable(color,radius)
