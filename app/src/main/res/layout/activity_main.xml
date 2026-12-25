@@ -88,4 +88,20 @@
         android:gravity="center" android:text="СОЗДАВАЙ ПРИВЫЧКИ  •  ДЕРЖИ РИТМ"
         android:textSize="10sp" android:textStyle="bold" android:padding="10dp"
         android:textColor="?android:attr/textColorSecondary" android:letterSpacing="0.08"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="64dp"
+        android:orientation="horizontal" android:gravity="center" android:paddingTop="5dp"
+        android:paddingBottom="4dp" android:background="?android:attr/colorBackground">
+        <TextView android:id="@+id/navHome" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:gravity="center" android:text="⌂\nГлавная" android:textSize="11sp"
+            android:textStyle="bold" android:textColor="#007AFF" android:clickable="true" android:focusable="true"/>
+        <TextView android:id="@+id/navNotes" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:gravity="center" android:text="▤\nЗаметки" android:textSize="11sp"
+            android:textStyle="bold" android:textColor="#8491A3" android:clickable="true" android:focusable="true"/>
+        <TextView android:id="@+id/navCalendar" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:gravity="center" android:text="▦\nКалендарь" android:textSize="11sp"
+            android:textStyle="bold" android:textColor="#8491A3" android:clickable="true" android:focusable="true"/>
+        <TextView android:id="@+id/navStats" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:gravity="center" android:text="▥\nСтатистика" android:textSize="11sp"
+            android:textStyle="bold" android:textColor="#8491A3" android:clickable="true" android:focusable="true"/>
+    </LinearLayout>
 </LinearLayout>
