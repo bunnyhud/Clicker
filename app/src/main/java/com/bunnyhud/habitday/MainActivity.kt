@@ -90,7 +90,7 @@ class MainActivity:AppCompatActivity(){
  override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
   findViewById<View>(R.id.themeButton).setOnClickListener{animateThemeToggle(it)}
-  findViewById<View>(R.id.liquidButton).setOnClickListener{val v=it;v.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.55f).setDuration(100).withEndAction{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate();overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out)}.start()}
+  findViewById<View>(R.id.liquidButton).setOnClickListener{val v=it;v.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).withEndAction{v.animate().scaleX(1.04f).scaleY(1.04f).setDuration(180).setInterpolator(android.view.animation.OvershootInterpolator(2.4f)).withEndAction{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate();overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out)}.start()}.start()}
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
   findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
@@ -182,7 +182,7 @@ class MainActivity:AppCompatActivity(){
    save();render()
   })
   row.addView(actionChip("Изменить",false){edit(h)})
-  row.addView(actionChip("▤",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()}.apply{contentDescription="Удалить привычку";textSize=20f;setPadding(dp(13),dp(6),dp(13),dp(6))})
+  row.addView(actionChip("🗑",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()}.apply{contentDescription="Удалить привычку";textSize=20f;setPadding(dp(13),dp(6),dp(13),dp(6))})
   card.addView(row)
   list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
   card.alpha=0f;card.translationY=dp(12).toFloat()
@@ -261,7 +261,7 @@ class MainActivity:AppCompatActivity(){
    card.addView(txt(n.body,12,false,0xFF718096.toInt()).apply{maxLines=3;setPadding(0,dp(5),0,dp(6))})
    val actions=LinearLayout(this).apply{gravity=Gravity.END}
    actions.addView(actionChip("Открыть",false){editNote(n)})
-   actions.addView(actionChip("▤",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()}.apply{contentDescription="Удалить заметку";textSize=18f;setPadding(dp(12),dp(7),dp(12),dp(7))})
+   actions.addView(actionChip("🗑",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()}.apply{contentDescription="Удалить заметку";textSize=18f;setPadding(dp(12),dp(7),dp(12),dp(7))})
    card.addView(actions);content.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
    card.alpha=0f;card.translationY=dp(10).toFloat()
    card.animate().alpha(1f).translationY(0f).setDuration(240).setStartDelay((content.childCount*35L).coerceAtMost(180L)).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
