@@ -30,6 +30,7 @@ class MainActivity:AppCompatActivity(){
  private val prefs by lazy{getSharedPreferences("habits",MODE_PRIVATE)}
  private val items=mutableListOf<Habit>()
  private val notes=mutableListOf<MiniNote>()
+ private var notesPopup:PopupWindow?=null
  private lateinit var list:LinearLayout
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
@@ -93,6 +94,10 @@ class MainActivity:AppCompatActivity(){
   findViewById<View>(R.id.menuButton).setOnClickListener{showNotesDrawer()}
   findViewById<View>(R.id.addButton).setOnClickListener{edit(null)}
   findViewById<View>(R.id.testNotificationButton).setOnClickListener{testNotification()}
+  findViewById<View>(R.id.statsButton).setOnClickListener{showStats()}
+  findViewById<View>(R.id.calendarButton).setOnClickListener{showCalendar()}
+  findViewById<View>(R.id.achievementsButton).setOnClickListener{showAchievements()}
+  findViewById<View>(R.id.backupButton).setOnClickListener{shareBackup()}
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4)
   applyTheme()
   render()
@@ -177,8 +182,11 @@ class MainActivity:AppCompatActivity(){
    save();render()
   })
   row.addView(actionChip("Изменить",false){edit(h)})
-  row.addView(actionChip("Удалить",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()})
-  card.addView(row);list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
+  row.addView(actionChip("▤",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()}.apply{contentDescription="Удалить привычку";textSize=20f;setPadding(dp(13),dp(6),dp(13),dp(6))})
+  card.addView(row)
+  list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
+  card.alpha=0f;card.translationY=dp(12).toFloat()
+  card.animate().alpha(1f).translationY(0f).setDuration(260).setStartDelay((list.childCount*35L).coerceAtMost(210L)).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
  }}
 
  private fun showStats(){
@@ -253,12 +261,16 @@ class MainActivity:AppCompatActivity(){
    card.addView(txt(n.body,12,false,0xFF718096.toInt()).apply{maxLines=3;setPadding(0,dp(5),0,dp(6))})
    val actions=LinearLayout(this).apply{gravity=Gravity.END}
    actions.addView(actionChip("Открыть",false){editNote(n)})
-   actions.addView(actionChip("Удалить",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()})
+   actions.addView(actionChip("▤",true){notes.removeAll{it.id==n.id};saveNotes();popup.dismiss();showNotesDrawer()}.apply{contentDescription="Удалить заметку";textSize=18f;setPadding(dp(12),dp(7),dp(12),dp(7))})
    card.addView(actions);content.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(10)})
+   card.alpha=0f;card.translationY=dp(10).toFloat()
+   card.animate().alpha(1f).translationY(0f).setDuration(240).setStartDelay((content.childCount*35L).coerceAtMost(180L)).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
   }
   popup=PopupWindow(panel,dp(310),-1,true).apply{elevation=dp(18).toFloat();setBackgroundDrawable(surfaceDrawable(Color.WHITE,0));isOutsideTouchable=true;animationStyle=android.R.style.Animation_Activity}
+  notesPopup=popup
   popup.showAtLocation(findViewById(android.R.id.content),Gravity.END or Gravity.TOP,0,0)
-  panel.startAnimation(TranslateAnimation(dp(310).toFloat(),0f,0f,0f).apply{duration=220;fillAfter=true})
+  panel.translationX=dp(310).toFloat()
+  panel.animate().translationX(0f).setDuration(320).setInterpolator(android.view.animation.OvershootInterpolator(0.82f)).start()
  }
  private fun editNote(old:MiniNote?){
   val dialog=Dialog(this)
@@ -270,7 +282,7 @@ class MainActivity:AppCompatActivity(){
   panel.addView(title);panel.addView(body,LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)})
   val footer=LinearLayout(this).apply{gravity=Gravity.END;setPadding(0,dp(16),0,0)}
   footer.addView(actionChip("Отмена",false){dialog.dismiss()})
-  footer.addView(actionChip("Сохранить",false){val t=title.text.toString().trim();val b=body.text.toString().trim();if(t.isEmpty()&&b.isEmpty()){title.error="Напиши хотя бы что-нибудь";return@actionChip};val n=MiniNote(old?.id?:System.currentTimeMillis(),t.ifEmpty{"Без названия"},b,System.currentTimeMillis());if(old!=null)notes.removeAll{it.id==old.id};notes.add(n);saveNotes();dialog.dismiss();Toast.makeText(this,"Заметка сохранена",Toast.LENGTH_SHORT).show()})
+  footer.addView(actionChip("Сохранить",false){val t=title.text.toString().trim();val b=body.text.toString().trim();if(t.isEmpty()&&b.isEmpty()){title.error="Напиши хотя бы что-нибудь";return@actionChip};val n=MiniNote(old?.id?:System.currentTimeMillis(),t.ifEmpty{"Без названия"},b,System.currentTimeMillis());if(old!=null)notes.removeAll{it.id==old.id};notes.add(n);saveNotes();val reopen=notesPopup?.isShowing==true;notesPopup?.dismiss();dialog.dismiss();if(reopen)showNotesDrawer();Toast.makeText(this,"Заметка сохранена",Toast.LENGTH_SHORT).show()})
   panel.addView(footer);dialog.setContentView(panel);styleDialog(dialog);dialog.show();styleDialog(dialog)
  }
  private fun rounded(color:Int,radius:Int)=surfaceDrawable(color,radius)
@@ -281,7 +293,7 @@ class MainActivity:AppCompatActivity(){
   return GradientDrawable().apply{setColor(if(glassMode) Color.argb(if(darkMode)118 else 145,Color.red(if(darkMode)0xFF26364A.toInt() else fill),Color.green(if(darkMode)0xFF26364A.toInt() else fill),Color.blue(if(darkMode)0xFF26364A.toInt() else fill)) else if(darkMode && fill==color && Color.red(color)>220 && Color.green(color)>220 && Color.blue(color)>220) 0xFF26364A.toInt() else fill);cornerRadius=dp(18).toFloat();if(glassMode)setStroke(dp(1),if(darkMode)0x667EA7D8 else 0x99FFFFFF.toInt())}
  }
  private fun txt(s:String,z:Int,b:Boolean,c:Int)=TextView(this).apply{text=s;textSize=z.toFloat();setTextColor(resolveTextColor(c));if(b)setTypeface(typeface,Typeface.BOLD)}
- private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{f()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
+ private fun actionChip(s:String,danger:Boolean,f:()->Unit)=TextView(this).apply{text=s;textSize=12f;typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER;setTextColor(if(danger)0xFFD94A55.toInt() else blue);background=pill(if(danger)0xFFFFECEE.toInt() else 0xFFEAF3FF.toInt());setPadding(dp(14),dp(9),dp(14),dp(9));setOnClickListener{animate().cancel();scaleX=1f;scaleY=1f;animate().scaleX(0.94f).scaleY(0.94f).setDuration(75).withEndAction{animate().scaleX(1f).scaleY(1f).setDuration(190).setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start();f()}.start()};layoutParams=LinearLayout.LayoutParams(-2,-2).apply{leftMargin=dp(8)}}
  private fun edit(old:Habit?){
   val name=EditText(this).apply{hint="Например: Читать каждый день";setText(old?.title?:"");textSize=16f;setSingleLine(true);background=rounded(0xFFF2F6FC.toInt(),14);setTextColor(resolveTextColor(0xFF243247.toInt()));setHintTextColor(themed(0xFF8995A6.toInt(),0xFF9BAAC0.toInt()));setPadding(dp(14),dp(12),dp(14),dp(12))}
   val st=Calendar.getInstance().apply{timeInMillis=old?.start?:System.currentTimeMillis()}
