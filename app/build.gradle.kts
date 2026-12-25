@@ -16,6 +16,10 @@ android {
     namespace = "com.bunnyhud.habitday"
     compileSdk = 34
 
+    androidResources {
+        noCompress += "wav"
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
