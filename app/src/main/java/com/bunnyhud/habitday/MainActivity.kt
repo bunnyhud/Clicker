@@ -98,10 +98,28 @@ class MainActivity:AppCompatActivity(){
   findViewById<View>(R.id.calendarButton).setOnClickListener{showCalendar()}
   findViewById<View>(R.id.achievementsButton).setOnClickListener{showAchievements()}
   findViewById<View>(R.id.backupButton).setOnClickListener{shareBackup()}
+  findViewById<View>(R.id.navHome).setOnClickListener{setBottomNavActive(R.id.navHome)}
+  findViewById<View>(R.id.navNotes).setOnClickListener{setBottomNavActive(R.id.navNotes);showNotesDrawer()}
+  findViewById<View>(R.id.navCalendar).setOnClickListener{setBottomNavActive(R.id.navCalendar);showCalendar()}
+  findViewById<View>(R.id.navStats).setOnClickListener{setBottomNavActive(R.id.navStats);showStats()}
+  setBottomNavActive(R.id.navHome)
   if(android.os.Build.VERSION.SDK_INT>=33&&checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=0)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),4)
   applyTheme()
   render()
   checkForUpdates()
+ }
+ private fun setBottomNavActive(activeId:Int){
+  val ids=listOf(R.id.navHome,R.id.navNotes,R.id.navCalendar,R.id.navStats)
+  ids.forEach{id->
+   val v=findViewById<TextView>(id)
+   val selected=id==activeId
+   v.setTextColor(if(selected)blue else themed(0xFF8491A3.toInt(),0xFF9BAAC0.toInt()))
+   v.background=if(selected)surfaceDrawable(themed(0xFFEAF3FF.toInt(),0xFF263B55.toInt()),16) else android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+   v.alpha=if(selected)1f else 0.78f
+   v.animate().cancel()
+   v.scaleX=1f;v.scaleY=1f
+   if(selected)v.animate().scaleX(1.05f).scaleY(1.05f).setDuration(150).setInterpolator(android.view.animation.OvershootInterpolator(2f)).withEndAction{v.animate().scaleX(1f).scaleY(1f).setDuration(120).start()}.start()
+  }
  }
  override fun onResume(){super.onResume();if(::list.isInitialized)items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)};if(::list.isInitialized)checkDownloadedUpdate()}
  @Suppress("DEPRECATION")
@@ -226,7 +244,8 @@ class MainActivity:AppCompatActivity(){
   val send=Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT,"Резервная копия — День за днём").putExtra(Intent.EXTRA_TEXT,data)
   startActivity(Intent.createChooser(send,"Сохранить резервную копию"))
  }
-\n private fun showAbout(){
+
+ private fun showAbout(){
   val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
   panel.addView(txt("О приложении",21,true,0xFF17243A.toInt()))
   val message=TextView(this).apply{textSize=15f;setTextColor(resolveTextColor(0xFF273449.toInt()));setPadding(0,dp(14),0,dp(12));movementMethod=LinkMovementMethod.getInstance()}
