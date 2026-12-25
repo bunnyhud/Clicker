@@ -180,7 +180,45 @@ class MainActivity:AppCompatActivity(){
   row.addView(actionChip("Удалить",true){items.removeAll{it.id==h.id};cancel(h.id);save();render()})
   card.addView(row);list.addView(card,LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(13)})
  }}
- private fun showAbout(){
+
+ private fun showStats(){
+  val total=items.size
+  val marked=items.sumOf{it.completed.size}
+  val active=items.count{it.end>=System.currentTimeMillis()}
+  val d=Dialog(this)
+  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(22),dp(22),dp(18));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),24)}
+  box.addView(txt("Твоя статистика",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  box.addView(txt("Всего привычек: $total",16,true,blue).apply{setPadding(0,dp(14),0,dp(8))})
+  box.addView(txt("Активных целей: $active",16,true,blue).apply{setPadding(0,dp(8),0,dp(8))})
+  box.addView(txt("Отмечено дней: $marked",16,true,blue).apply{setPadding(0,dp(8),0,dp(8))})
+  box.addView(actionChip("Закрыть",false){d.dismiss()})
+  d.setContentView(box);d.show();styleDialog(d)
+ }
+ private fun showAchievements(){
+  val count=items.sumOf{it.completed.size}
+  val goals=listOf(Triple("Первый шаг","Сделай первую отметку",count>=1),Triple("Неделя в деле","Собери 7 отметок",count>=7),Triple("Месяц постоянства","Собери 30 отметок",count>=30),Triple("Создатель целей","Создай 3 привычки",items.size>=3))
+  val d=Dialog(this);val box=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(22),dp(22),dp(18));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),24)}
+  box.addView(txt("Достижения",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  goals.forEach{(name,desc,done)->box.addView(txt((if(done)"🏆  " else "🔒  ")+name,16,true,if(done)blue else 0xFF8190A3.toInt()).apply{setPadding(0,dp(12),0,dp(2))});box.addView(txt(desc,12,false,0xFF8190A3.toInt()))}
+  box.addView(actionChip("Готово",false){d.dismiss()}.apply{layoutParams=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(14)}})
+  d.setContentView(box);d.show();styleDialog(d)
+ }
+ private fun showCalendar(){
+  val month=Calendar.getInstance();val d=Dialog(this)
+  val box=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(16),dp(14),dp(14));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),22)}
+  val header=txt("",17,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt()))
+  val grid=GridLayout(this).apply{columnCount=7}
+  fun draw(){header.text=SimpleDateFormat("LLLL yyyy",Locale("ru")).format(month.time).replaceFirstChar{it.uppercase()};grid.removeAllViews();listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach{grid.addView(txt(it,10,true,0xFF8190A3.toInt()).apply{gravity=Gravity.CENTER},GridLayout.LayoutParams().apply{width=dp(38);height=dp(28)})};val first=month.clone() as Calendar;first.set(Calendar.DAY_OF_MONTH,1);repeat((first.get(Calendar.DAY_OF_WEEK)+5)%7){grid.addView(View(this),GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})};for(day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)){val dayCal=month.clone() as Calendar;dayCal.set(Calendar.DAY_OF_MONTH,day);val stamp=dayCal.apply{set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}.timeInMillis;val done=items.any{it.completed.contains(stamp)};val cell=txt(if(done)"$day •" else "$day",12,true,if(done)blue else themed(0xFF243247.toInt(),0xFFE0E8F2.toInt())).apply{gravity=Gravity.CENTER};grid.addView(cell,GridLayout.LayoutParams().apply{width=dp(38);height=dp(36)})}}
+  val nav=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;addView(actionChip("‹",false){month.add(Calendar.MONTH,-1);draw()});addView(header,LinearLayout.LayoutParams(0,-2,1f));addView(actionChip("›",false){month.add(Calendar.MONTH,1);draw()})}
+  box.addView(nav);box.addView(grid);box.addView(txt("Синяя точка — день с выполненной привычкой.",11,false,0xFF8190A3.toInt()).apply{setPadding(0,dp(8),0,dp(8))});box.addView(actionChip("Закрыть",false){d.dismiss()})
+  draw();d.setContentView(box);d.show();d.window?.setBackgroundDrawableResource(android.R.color.transparent);d.window?.setLayout((resources.displayMetrics.widthPixels-dp(30)).coerceAtLeast(dp(280)),-2)
+ }
+ private fun shareBackup(){
+  val data=JSONObject().put("version",1).put("habits",JSONArray(prefs.getString("items","[]"))).put("notes",JSONArray(prefs.getString("notes","[]"))).toString(2)
+  val send=Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_SUBJECT,"Резервная копия — День за днём").putExtra(Intent.EXTRA_TEXT,data)
+  startActivity(Intent.createChooser(send,"Сохранить резервную копию"))
+ }
+\n private fun showAbout(){
   val d=Dialog(this);val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(0xFFFFFFFF.toInt(),24)}
   panel.addView(txt("О приложении",21,true,0xFF17243A.toInt()))
   val message=TextView(this).apply{textSize=15f;setTextColor(resolveTextColor(0xFF273449.toInt()));setPadding(0,dp(14),0,dp(12));movementMethod=LinkMovementMethod.getInstance()}
