@@ -232,6 +232,14 @@ class MainActivity:AppCompatActivity(){
   head.addView(actionChip("＋",false){editNote(null);})
   panel.addView(head)
   panel.addView(txt("Короткие мысли и напоминания",12,false,0xFF8995A6.toInt()).apply{setPadding(0,dp(5),0,dp(14))})
+  val toolsRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+  toolsRow.addView(actionChip("📊 Статистика",false){showStatsDialog()})
+  toolsRow.addView(actionChip("▦ Календарь",false){showCalendarDialog()})
+  panel.addView(toolsRow)
+  val backupRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+  backupRow.addView(actionChip("Экспорт копии",false){copyBackup()})
+  backupRow.addView(actionChip("Импорт копии",false){importBackup()})
+  panel.addView(backupRow.apply{setPadding(0,dp(4),0,dp(12))})
   val scroll=ScrollView(this);val content=LinearLayout(this).apply{orientation=1};scroll.addView(content);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
   if(notes.isEmpty())content.addView(txt("Здесь пока пусто.\nНажми «+», чтобы создать заметку.",14,false,0xFF8A96A7.toInt()).apply{gravity=Gravity.CENTER;textAlignment=View.TEXT_ALIGNMENT_CENTER;setPadding(dp(12),dp(35),dp(12),dp(35))})
   notes.sortedByDescending{it.updated}.forEach{n->
@@ -260,6 +268,100 @@ class MainActivity:AppCompatActivity(){
   footer.addView(actionChip("Сохранить",false){val t=title.text.toString().trim();val b=body.text.toString().trim();if(t.isEmpty()&&b.isEmpty()){title.error="Напиши хотя бы что-нибудь";return@actionChip};val n=MiniNote(old?.id?:System.currentTimeMillis(),t.ifEmpty{"Без названия"},b,System.currentTimeMillis());if(old!=null)notes.removeAll{it.id==old.id};notes.add(n);saveNotes();dialog.dismiss();Toast.makeText(this,"Заметка сохранена",Toast.LENGTH_SHORT).show()})
   panel.addView(footer);dialog.setContentView(panel);styleDialog(dialog);dialog.show();styleDialog(dialog)
  }
+
+ private fun showStatsDialog(){
+  val d=Dialog(this)
+  val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),24)}
+  panel.addView(txt("Твоя статистика",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  val totalMarks=items.sumOf{it.completed.distinct().size}
+  val today=Calendar.getInstance().apply{set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)}
+  val todayMarks=items.count{it.completed.contains(today.timeInMillis)}
+  val active=items.count{it.end>=System.currentTimeMillis()}
+  panel.addView(txt("Целей: $active активных из ${items.size}   •   Отметок всего: $totalMarks",14,false,themed(0xFF64748B.toInt(),0xFFB7C4D5.toInt())).apply{setPadding(0,dp(8),0,dp(4))})
+  panel.addView(txt("Сегодня выполнено: $todayMarks из ${items.size}",14,true,blue).apply{setPadding(0,dp(4),0,dp(12))})
+  items.forEach{h->
+   var cursor=today.clone() as Calendar
+   if(!h.completed.contains(cursor.timeInMillis))cursor.add(Calendar.DAY_OF_YEAR,-1)
+   var streak=0
+   while(h.completed.contains(cursor.timeInMillis)&&streak<3650){streak++;cursor.add(Calendar.DAY_OF_YEAR,-1)}
+   panel.addView(txt("${h.title}: серия $streak дн. · ${h.completed.distinct().size} отметок",13,true,themed(0xFF273449.toInt(),0xFFE5EDF7.toInt())).apply{setPadding(0,dp(8),0,dp(4))})
+  }
+  panel.addView(txt("Последние 7 дней",15,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())).apply{setPadding(0,dp(16),0,dp(8))})
+  for(offset in 6 downTo 0){
+   val day=today.clone() as Calendar;day.add(Calendar.DAY_OF_YEAR,-offset)
+   val count=items.count{it.completed.contains(day.timeInMillis)}
+   val row=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+   row.addView(txt(SimpleDateFormat("EEE, dd.MM",Locale("ru")).format(day.time),12,false,themed(0xFF64748B.toInt(),0xFFB7C4D5.toInt())),LinearLayout.LayoutParams(dp(88),-2))
+   val bar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=items.size.coerceAtLeast(1);progress=count;progressTintList=android.content.res.ColorStateList.valueOf(blue);progressBackgroundTintList=android.content.res.ColorStateList.valueOf(themed(0xFFE7EDF5.toInt(),0xFF34445A.toInt()))}
+   row.addView(bar,LinearLayout.LayoutParams(0,dp(8),1f))
+   row.addView(txt("$count",12,true,blue).apply{gravity=Gravity.END},LinearLayout.LayoutParams(dp(24),-2))
+   panel.addView(row,LinearLayout.LayoutParams(-1,dp(25)))
+  }
+  panel.addView(actionChip("Закрыть",false){d.dismiss()}.apply{layoutParams=LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(16)}})
+  d.setContentView(panel);d.show();styleDialog(d)
+ }
+ private fun showCalendarDialog(){
+  val d=Dialog(this)
+  val month=Calendar.getInstance().apply{set(Calendar.DAY_OF_MONTH,1)}
+  val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(14),dp(16),dp(14),dp(14));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),22)}
+  val header=txt("",16,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt()))
+  val grid=GridLayout(this).apply{columnCount=7}
+  fun redraw(){
+   header.text=SimpleDateFormat("LLLL yyyy",Locale("ru")).format(month.time).replaceFirstChar{it.uppercase()}
+   grid.removeAllViews()
+   listOf("Пн","Вт","Ср","Чт","Пт","Сб","Вс").forEach{grid.addView(txt(it,10,true,0xFF8491A3.toInt()).apply{gravity=Gravity.CENTER},GridLayout.LayoutParams().apply{width=dp(38);height=dp(28)})}
+   repeat((month.get(Calendar.DAY_OF_WEEK)+5)%7){grid.addView(View(this),GridLayout.LayoutParams().apply{width=dp(38);height=dp(38)})}
+   for(day in 1..month.getActualMaximum(Calendar.DAY_OF_MONTH)){
+    val date=month.clone() as Calendar;date.set(Calendar.DAY_OF_MONTH,day);date.set(Calendar.HOUR_OF_DAY,0);date.set(Calendar.MINUTE,0);date.set(Calendar.SECOND,0);date.set(Calendar.MILLISECOND,0)
+    val count=items.count{it.completed.contains(date.timeInMillis)}
+    val cell=TextView(this).apply{
+     text=if(count>0)"$day\n•" else "$day";gravity=Gravity.CENTER;textSize=12f
+     setTextColor(if(count>0)Color.WHITE else themed(0xFF25364B.toInt(),0xFFE0E8F2.toInt()))
+     background=pill(if(count>0)0xFF168B68.toInt() else themed(0xFFF0F4F9.toInt(),0xFF26364A.toInt()))
+     setOnClickListener{Toast.makeText(this@MainActivity,"${fmt.format(date.time)}: выполнено целей — $count",Toast.LENGTH_SHORT).show()}
+    }
+    grid.addView(cell,GridLayout.LayoutParams().apply{width=dp(38);height=dp(38);setMargins(dp(1),dp(1),dp(1),dp(1))})
+   }
+  }
+  val top=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+  top.addView(actionChip("‹",false){month.add(Calendar.MONTH,-1);redraw()})
+  top.addView(header,LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(8)})
+  top.addView(actionChip("›",false){month.add(Calendar.MONTH,1);redraw()})
+  panel.addView(txt("Календарь отметок",19,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  panel.addView(top);panel.addView(grid)
+  panel.addView(txt("Зелёная точка — в этот день была хотя бы одна отметка. Нажми на дату, чтобы увидеть количество.",11,false,0xFF8491A3.toInt()).apply{setPadding(dp(4),dp(10),dp(4),dp(6))})
+  panel.addView(actionChip("Готово",false){d.dismiss()}.apply{layoutParams=LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(8)}})
+  redraw();d.setContentView(panel);d.show();styleDialog(d)
+ }
+ private fun backupJson():String{
+  val root=JSONObject()
+  root.put("format","habitday-backup-v1")
+  root.put("createdAt",System.currentTimeMillis())
+  root.put("items",JSONArray(prefs.getString("items","[]")))
+  root.put("notes",JSONArray(prefs.getString("notes","[]")))
+  return root.toString(2)
+ }
+ private fun copyBackup(){
+  val clipboard=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+  clipboard.setPrimaryClip(ClipData.newPlainText("День за днём — резервная копия",backupJson()))
+  Toast.makeText(this,"Резервная копия скопирована. Сохрани текст в надёжном месте.",Toast.LENGTH_LONG).show()
+ }
+ private fun importBackup(){
+  val field=EditText(this).apply{hint="Вставь сюда JSON резервной копии";minLines=5;gravity=Gravity.TOP;setTextSize(13f);setPadding(dp(12),dp(10),dp(12),dp(10));background=rounded(themed(0xFFF2F6FC.toInt(),0xFF26364A.toInt()),12);setTextColor(themed(0xFF243247.toInt(),0xFFEAF1FA.toInt()))}
+  AlertDialog.Builder(this).setTitle("Восстановить копию").setMessage("Текущие цели и заметки будут заменены данными из копии.").setView(field)
+   .setNegativeButton("Отмена",null)
+   .setPositiveButton("Восстановить"){_,_->
+    try{
+     val root=JSONObject(field.text.toString())
+     if(root.optString("format")!="habitday-backup-v1")throw IllegalArgumentException("Неверный формат копии")
+     val newItems=root.getJSONArray("items");val newNotes=root.getJSONArray("notes")
+     prefs.edit().putString("items",newItems.toString()).putString("notes",newNotes.toString()).apply()
+     load();loadNotes();items.filter{it.end>=System.currentTimeMillis()}.forEach{schedule(it)};render()
+     Toast.makeText(this,"Копия успешно восстановлена",Toast.LENGTH_LONG).show()
+    }catch(e:Exception){Toast.makeText(this,"Не удалось восстановить копию: проверь JSON",Toast.LENGTH_LONG).show()}
+   }.show()
+ }
+
  private fun rounded(color:Int,radius:Int)=surfaceDrawable(color,radius)
  private fun styleDialog(dialog:Dialog){dialog.window?.let{it.setBackgroundDrawableResource(android.R.color.transparent);it.setLayout((resources.displayMetrics.widthPixels-dp(36)).coerceAtLeast(dp(280)),-2);it.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);it.setDimAmount(0.48f)}}
  private fun dp(v:Int)= (v*resources.displayMetrics.density).toInt()
