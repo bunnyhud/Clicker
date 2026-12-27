@@ -231,6 +231,55 @@ class MainActivity:AppCompatActivity(){
   a.set(AlarmManager.RTC_WAKEUP,System.currentTimeMillis()+3500L,p)
   Toast.makeText(this,"Тестовое уведомление придёт примерно через 3 секунды",Toast.LENGTH_LONG).show()
  }
+
+ private fun todayKey():String=SimpleDateFormat("yyyy-MM-dd",Locale.US).format(Date())
+ private fun waterAmount():Int=prefs.getInt("water_${todayKey()}",0)
+ private fun showWaterTracker(){
+  val d=Dialog(this)
+  val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),24)}
+  panel.addView(txt("💧 Трекер воды",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  val goal=prefs.getInt("water_goal",2000);val amount=waterAmount()
+  val value=txt("$amount мл",32,true,0xFF168BD2.toInt()).apply{gravity=Gravity.CENTER;setPadding(0,dp(16),0,dp(4))}
+  val sub=txt("Цель: $goal мл",13,false,themed(0xFF718096.toInt(),0xFFB7C4D5.toInt())).apply{gravity=Gravity.CENTER}
+  val progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=goal;this.progress=amount.coerceAtMost(goal);progressTintList=android.content.res.ColorStateList.valueOf(0xFF35A9E8.toInt())}
+  panel.addView(value);panel.addView(sub);panel.addView(progress,LinearLayout.LayoutParams(-1,dp(10)).apply{topMargin=dp(14);bottomMargin=dp(16)})
+  val buttons=LinearLayout(this).apply{gravity=Gravity.CENTER}
+  listOf(150,250,350,500).forEach{ml->buttons.addView(actionChip("+$ml мл",false){val next=waterAmount()+ml;prefs.edit().putInt("water_${todayKey()}",next).apply();d.dismiss();showWaterTracker()})}
+  panel.addView(buttons)
+  panel.addView(actionChip("Изменить дневную цель",false){val input=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(goal.toString());hint="Цель в мл"};android.app.AlertDialog.Builder(this).setTitle("Дневная цель").setView(input).setNegativeButton("Отмена",null).setPositiveButton("Сохранить"){_,_->val g=input.text.toString().toIntOrNull()?.coerceIn(250,10000)?:goal;prefs.edit().putInt("water_goal",g).apply();d.dismiss();showWaterTracker()}.show()}.apply{layoutParams=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(12)}})
+  panel.addView(actionChip("Сбросить сегодняшний счётчик",true){prefs.edit().remove("water_${todayKey()}").apply();d.dismiss();showWaterTracker()})
+  panel.addView(actionChip("Готово",false){d.dismiss()})
+  d.setContentView(panel);d.show();styleDialog(d)
+ }
+ private fun showStopwatch(){
+  val d=Dialog(this);var started=0L;var elapsed=0L;var running=false
+  val panel=LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER_HORIZONTAL;setPadding(dp(22),dp(24),dp(22),dp(20));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),24)}
+  panel.addView(txt("⏱ Секундомер",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  val clock=txt("00:00.00",36,true,blue).apply{gravity=Gravity.CENTER;setPadding(0,dp(28),0,dp(24))}
+  panel.addView(clock)
+  val handler=android.os.Handler(mainLooper)
+  val tick=object:Runnable{override fun run(){if(!d.isShowing)return;if(running){val total=elapsed+System.currentTimeMillis()-started;val ms=total%1000/10;val sec=total/1000%60;val min=total/60000;clock.text=String.format(Locale.getDefault(),"%02d:%02d.%02d",min,sec,ms);handler.postDelayed(this,30)}}}
+  val row=LinearLayout(this).apply{gravity=Gravity.CENTER}
+  row.addView(actionChip("Старт",false){if(!running){started=System.currentTimeMillis();running=true;handler.post(tick)}})
+  row.addView(actionChip("Пауза",false){if(running){elapsed+=System.currentTimeMillis()-started;running=false;handler.removeCallbacks(tick)}})
+  row.addView(actionChip("Сброс",true){running=false;elapsed=0;started=0;handler.removeCallbacks(tick);clock.text="00:00.00"})
+  panel.addView(row);panel.addView(actionChip("Закрыть",false){d.dismiss()})
+  d.setOnDismissListener{handler.removeCallbacks(tick)}
+  d.setContentView(panel);d.show();styleDialog(d)
+ }
+ private fun showAlarm(){
+  val cal=Calendar.getInstance()
+  TimePickerDialog(this,{_,hour,minute->
+   cal.set(Calendar.HOUR_OF_DAY,hour);cal.set(Calendar.MINUTE,minute);cal.set(Calendar.SECOND,0);cal.set(Calendar.MILLISECOND,0)
+   if(cal.timeInMillis<=System.currentTimeMillis())cal.add(Calendar.DAY_OF_YEAR,1)
+   val id=System.currentTimeMillis()
+   val intent=Intent(this,DailyAlarmReceiver::class.java).putExtra("id",id).putExtra("hour",hour).putExtra("minute",minute)
+   val pending=PendingIntent.getBroadcast(this,id.toInt(),intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+   val alarm=getSystemService(ALARM_SERVICE) as AlarmManager
+   if(android.os.Build.VERSION.SDK_INT>=31&&!alarm.canScheduleExactAlarms())alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.timeInMillis,pending) else alarm.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,cal.timeInMillis,pending)
+   Toast.makeText(this,"Будильник установлен на %02d:%02d".format(hour,minute),Toast.LENGTH_LONG).show()
+  },cal.get(Calendar.HOUR_OF_DAY),cal.get(Calendar.MINUTE),true).show()
+ }
  private fun showNotesDrawer(){
   lateinit var popup:PopupWindow
   val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(20),dp(18),dp(14));background=surfaceDrawable(Color.WHITE,0)}
@@ -243,6 +292,11 @@ class MainActivity:AppCompatActivity(){
   toolsRow.addView(actionChip("📊 Статистика",false){showStatsDialog()})
   toolsRow.addView(actionChip("▦ Календарь",false){showCalendarDialog()})
   panel.addView(toolsRow)
+  val dailyTools=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
+  dailyTools.addView(actionChip("💧 Вода",false){showWaterTracker()})
+  dailyTools.addView(actionChip("⏱ Секундомер",false){showStopwatch()})
+  dailyTools.addView(actionChip("⏰ Будильник",false){showAlarm()})
+  panel.addView(dailyTools.apply{setPadding(0,dp(8),0,dp(8))})
   val libraryRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
   libraryRow.addView(actionChip("🎧 Звуки",false){showSoundLibrary()})
   libraryRow.addView(actionChip("✦ Планы",false){showPlanLibrary()})
