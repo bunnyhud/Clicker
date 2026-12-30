@@ -1,5 +1,6 @@
 package com.bunnyhud.habitday
 
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -27,6 +28,10 @@ class GoalWidgetProvider : AppWidgetProvider() {
 
     private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_goal)
+        val openIntent = Intent(context, MainActivity::class.java)
+        val openPendingIntent = PendingIntent.getActivity(\n            context, widgetId, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE\n        )
+        views.setOnClickPendingIntent(R.id.widget_goal_title, openPendingIntent)
+        views.setOnClickPendingIntent(R.id.widget_day_count, openPendingIntent)
         val prefs = context.getSharedPreferences("habits", Context.MODE_PRIVATE)
         val items = JSONArray(prefs.getString("items", "[]"))
         val widgetPrefs = context.getSharedPreferences("widget_goals", Context.MODE_PRIVATE)
