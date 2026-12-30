@@ -29,10 +29,16 @@ class GoalWidgetProvider : AppWidgetProvider() {
         val views = RemoteViews(context.packageName, R.layout.widget_goal)
         val prefs = context.getSharedPreferences("habits", Context.MODE_PRIVATE)
         val items = JSONArray(prefs.getString("items", "[]"))
+        val widgetPrefs = context.getSharedPreferences("widget_goals", Context.MODE_PRIVATE)
+        val selectedId = widgetPrefs.getLong(widgetId.toString(), -1L)
         var selected: org.json.JSONObject? = null
 
         for (index in 0 until items.length()) {
             val item = items.optJSONObject(index) ?: continue
+            if (selectedId != -1L && item.optLong("id") == selectedId) {
+                selected = item
+                break
+            }
             if (selected == null || item.optLong("id") > selected!!.optLong("id")) {
                 selected = item
             }
