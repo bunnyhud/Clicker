@@ -379,14 +379,14 @@ class MainActivity:AppCompatActivity(){
    val report=buildString{
     append("Мои итоги за ")
     append(SimpleDateFormat("d MMMM",Locale("ru")).format(Date(today)))
-    append("\\nОтмечено целей: ")
+    append("\nОтмечено целей: ")
     append(completed)
     append(" из ")
     append(active.size)
     append(" (")
     append(rate)
     append("%)")
-    append("\\nВсего отметок: ")
+    append("\nВсего отметок: ")
     append(totalMarks)
    }
    val shareIntent=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,report)}
