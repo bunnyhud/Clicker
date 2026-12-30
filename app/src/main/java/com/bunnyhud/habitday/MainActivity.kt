@@ -375,6 +375,23 @@ class MainActivity:AppCompatActivity(){
   }
   panel.addView(progress,LinearLayout.LayoutParams(-1,dp(9)))
   panel.addView(txt("Всего отметок за всё время: $totalMarks",13,false,themed(0xFF64748B.toInt(),0xFFB7C4D5.toInt())).apply{setPadding(0,dp(16),0,dp(8))})
+  panel.addView(actionChip("↗ Поделиться итогами",false){
+   val report=buildString{
+    append("Мои итоги за ")
+    append(SimpleDateFormat("d MMMM",Locale("ru")).format(Date(today)))
+    append("\\nОтмечено целей: ")
+    append(completed)
+    append(" из ")
+    append(active.size)
+    append(" (")
+    append(rate)
+    append("%)")
+    append("\\nВсего отметок: ")
+    append(totalMarks)
+   }
+   val shareIntent=Intent(Intent.ACTION_SEND).apply{type="text/plain";putExtra(Intent.EXTRA_TEXT,report)}
+   startActivity(Intent.createChooser(shareIntent,"Поделиться итогами"))
+  }.apply{layoutParams=LinearLayout.LayoutParams(-1,dp(44)).apply{topMargin=dp(12)}})
   if(active.isEmpty()){
    panel.addView(txt("Добавь цель, чтобы начать отслеживать ежедневный прогресс.",13,false,0xFF8190A3.toInt()))
   }else{
