@@ -190,6 +190,22 @@
         android:clickable="true"
         android:focusable="true"/>
 
+    <EditText
+        android:id="@+id/searchGoals"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="4dp"
+        android:paddingStart="15dp"
+        android:paddingEnd="15dp"
+        android:hint="⌕  Поиск целей"
+        android:singleLine="true"
+        android:inputType="text"
+        android:textSize="14sp"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textColorHint="?android:attr/textColorSecondary"
+        android:background="@drawable/card_bg" />
+
     <TextView
         android:id="@+id/empty"
         android:layout_width="match_parent"
