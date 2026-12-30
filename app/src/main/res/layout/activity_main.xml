@@ -190,21 +190,45 @@
         android:clickable="true"
         android:focusable="true"/>
 
-    <EditText
-        android:id="@+id/searchGoals"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="48dp"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:layout_marginTop="10dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="15dp"
-        android:paddingEnd="15dp"
-        android:hint="⌕  Поиск целей"
-        android:singleLine="true"
-        android:inputType="text"
-        android:textSize="14sp"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textColorHint="?android:attr/textColorSecondary"
-        android:background="@drawable/card_bg" />
+        android:layout_marginBottom="4dp">
+        <EditText
+            android:id="@+id/searchGoals"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:paddingStart="15dp"
+            android:paddingEnd="10dp"
+            android:hint="⌕  Поиск целей"
+            android:singleLine="true"
+            android:inputType="text"
+            android:textSize="14sp"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textColorHint="?android:attr/textColorSecondary"
+            android:background="@drawable/card_bg" />
+        <TextView
+            android:id="@+id/filterGoalsButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:minWidth="88dp"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="Все ▾"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#007AFF"
+            android:background="@drawable/card_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Фильтр целей" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/empty"
