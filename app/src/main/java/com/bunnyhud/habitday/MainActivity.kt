@@ -34,6 +34,7 @@ class MainActivity:AppCompatActivity(){
  private val items=mutableListOf<Habit>()
  private val notes=mutableListOf<MiniNote>()
  private var searchQuery=""
+ private var goalFilter="all"
  private lateinit var list:LinearLayout
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
@@ -93,6 +94,19 @@ class MainActivity:AppCompatActivity(){
   findViewById<View>(R.id.liquidButton).elevation=dp(if(glassMode)8 else 2).toFloat()
  }
  override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
+  findViewById<View>(R.id.filterGoalsButton).setOnClickListener{view->
+   val popup=PopupMenu(this,view)
+   popup.menu.add(0,0,0,"Все цели")
+   popup.menu.add(0,1,1,"Активные")
+   popup.menu.add(0,2,2,"Завершённые")
+   popup.setOnMenuItemClickListener{item->
+    goalFilter=when(item.itemId){1->"active";2->"finished";else->"all"}
+    (view as TextView).text=when(goalFilter){"active"->"Активные ▾";"finished"->"Завершённые ▾";else->"Все ▾"}
+    render()
+    true
+   }
+   popup.show()
+  }
   findViewById<EditText>(R.id.searchGoals).addTextChangedListener(object:android.text.TextWatcher{
    override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
    override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){searchQuery=s?.toString()?.trim().orEmpty();render()}
@@ -175,7 +189,14 @@ class MainActivity:AppCompatActivity(){
  private fun render(){
   list.removeAllViews()
   findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE
-  val filtered=items.filter{it.title.contains(searchQuery,true)}.sortedByDescending{it.id}
+  val nowForFilter=System.currentTimeMillis()
+  val filtered=items.filter{habit->
+   habit.title.contains(searchQuery,true) && when(goalFilter){
+    "active"->habit.end>=nowForFilter
+    "finished"->habit.end<nowForFilter
+    else->true
+   }
+  }.sortedByDescending{it.id}
   if(items.isNotEmpty()&&filtered.isEmpty()){
    list.addView(txt("Ничего не найдено",14,false,themed(0xFF8190A3.toInt(),0xFFB7C4D5.toInt())).apply{gravity=Gravity.CENTER;setPadding(0,dp(28),0,dp(28))})
   }
