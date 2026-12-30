@@ -318,6 +318,7 @@ class MainActivity:AppCompatActivity(){
   panel.addView(libraryRow.apply{setPadding(0,dp(4),0,dp(8))})
   val backupRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
   backupRow.addView(actionChip("Экспорт копии",false){copyBackup()})
+  backupRow.addView(actionChip("Поделиться копией",false){shareBackup()})
   backupRow.addView(actionChip("Импорт копии",false){importBackup()})
   panel.addView(backupRow.apply{setPadding(0,dp(4),0,dp(12))})
   val scroll=ScrollView(this);val content=LinearLayout(this).apply{orientation=1};scroll.addView(content);panel.addView(scroll,LinearLayout.LayoutParams(-1,0,1f))
@@ -478,6 +479,14 @@ class MainActivity:AppCompatActivity(){
   root.put("items",JSONArray(prefs.getString("items","[]")))
   root.put("notes",JSONArray(prefs.getString("notes","[]")))
   return root.toString(2)
+ }
+ private fun shareBackup(){
+  val shareIntent=Intent(Intent.ACTION_SEND).apply{
+   type="application/json"
+   putExtra(Intent.EXTRA_SUBJECT,"Резервная копия — День за днём")
+   putExtra(Intent.EXTRA_TEXT,backupJson())
+  }
+  startActivity(Intent.createChooser(shareIntent,"Сохранить или отправить копию"))
  }
  private fun copyBackup(){
   val clipboard=getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
