@@ -291,6 +291,7 @@ class MainActivity:AppCompatActivity(){
   val toolsRow=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
   toolsRow.addView(actionChip("📊 Статистика",false){showStatsDialog()})
   toolsRow.addView(actionChip("▦ Календарь",false){showCalendarDialog()})
+  toolsRow.addView(actionChip("☀ Итоги дня",false){showDailySummary()})
   panel.addView(toolsRow)
   val dailyTools=LinearLayout(this).apply{orientation=0;gravity=Gravity.CENTER_VERTICAL}
   dailyTools.addView(actionChip("💧 Вода",false){showWaterTracker()})
@@ -335,6 +336,47 @@ class MainActivity:AppCompatActivity(){
   panel.addView(footer);dialog.setContentView(panel);styleDialog(dialog);dialog.show();styleDialog(dialog)
  }
 
+ private fun showDailySummary(){
+  val today=Calendar.getInstance().apply{
+   set(Calendar.HOUR_OF_DAY,0);set(Calendar.MINUTE,0);set(Calendar.SECOND,0);set(Calendar.MILLISECOND,0)
+  }.timeInMillis
+  val active=items.filter{it.end>=today}
+  val completed=active.count{it.completed.contains(today)}
+  val totalMarks=items.sumOf{it.completed.distinct().size}
+  val rate=if(active.isEmpty())0 else (completed*100/active.size)
+  val d=Dialog(this)
+  val panel=LinearLayout(this).apply{
+   orientation=1
+   setPadding(dp(22),dp(22),dp(22),dp(18))
+   background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),24)
+  }
+  panel.addView(txt("Итоги дня",22,true,themed(0xFF17243A.toInt(),0xFFF0F4FA.toInt())))
+  panel.addView(txt(SimpleDateFormat("EEEE, d MMMM",Locale("ru")).format(Date(today)).replaceFirstChar{it.uppercase()},13,false,0xFF8190A3.toInt()).apply{setPadding(0,dp(5),0,dp(16))})
+  panel.addView(txt("$completed из ${active.size}",34,true,blue).apply{gravity=Gravity.CENTER})
+  panel.addView(txt("Целей отмечено сегодня · $rate%",14,false,themed(0xFF64748B.toInt(),0xFFB7C4D5.toInt())).apply{gravity=Gravity.CENTER;setPadding(0,dp(4),0,dp(18))})
+  val progress=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{
+   max=100
+   this.progress=rate
+   progressTintList=android.content.res.ColorStateList.valueOf(blue)
+   progressBackgroundTintList=android.content.res.ColorStateList.valueOf(themed(0xFFE7EDF5.toInt(),0xFF34445A.toInt()))
+  }
+  panel.addView(progress,LinearLayout.LayoutParams(-1,dp(9)))
+  panel.addView(txt("Всего отметок за всё время: $totalMarks",13,false,themed(0xFF64748B.toInt(),0xFFB7C4D5.toInt())).apply{setPadding(0,dp(16),0,dp(8))})
+  if(active.isEmpty()){
+   panel.addView(txt("Добавь цель, чтобы начать отслеживать ежедневный прогресс.",13,false,0xFF8190A3.toInt()))
+  }else{
+   active.forEach{habit->
+    val checked=habit.completed.contains(today)
+    panel.addView(txt((if(checked)"✓  " else "○  ")+habit.title,14,checked,themed(0xFF273449.toInt(),0xFFE5EDF7.toInt())).apply{setPadding(0,dp(5),0,dp(5))})
+   }
+  }
+  panel.addView(actionChip("Закрыть",false){d.dismiss()}.apply{
+   layoutParams=LinearLayout.LayoutParams(-1,dp(46)).apply{topMargin=dp(16)}
+  })
+  d.setContentView(panel)
+  d.show()
+  styleDialog(d)
+ }
  private fun showStatsDialog(){
   val d=Dialog(this)
   val panel=LinearLayout(this).apply{orientation=1;setPadding(dp(22),dp(20),dp(22),dp(18));background=rounded(themed(Color.WHITE,0xFF1B2736.toInt()),24)}
