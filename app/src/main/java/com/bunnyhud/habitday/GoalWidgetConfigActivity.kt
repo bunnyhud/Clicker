@@ -62,13 +62,7 @@ class GoalWidgetConfigActivity : Activity() {
                     .putLong(widgetId.toString(), selected.first)
                     .apply()
 
-                val manager = AppWidgetManager.getInstance(this@GoalWidgetConfigActivity)
-                val provider = GoalWidgetProvider::class.java
                 GoalWidgetProvider.refresh(this@GoalWidgetConfigActivity)
-                manager.updateAppWidget(widgetId, android.widget.RemoteViews(
-                    packageName,
-                    R.layout.widget_goal
-                ))
 
                 setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId))
                 finish()
