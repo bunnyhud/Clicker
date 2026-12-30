@@ -3,6 +3,7 @@
     android:minWidth="250dp"
     android:minHeight="125dp"
     android:initialLayout="@layout/widget_goal"
+    android:configure="com.bunnyhud.habitday.GoalWidgetConfigActivity"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:updatePeriodMillis="0"
