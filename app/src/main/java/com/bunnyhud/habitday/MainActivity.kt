@@ -163,7 +163,7 @@ class MainActivity:AppCompatActivity(){
   startActivity(intent)
  }
  private fun load(){items.clear();val a=JSONArray(prefs.getString("items","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);val done=o.optJSONArray("completed")?:JSONArray();val days=mutableListOf<Long>();for(j in 0 until done.length())days.add(done.optLong(j));items.add(Habit(o.getLong("id"),o.getString("title"),o.getLong("start"),o.getLong("end"),o.optInt("hour",9),o.optInt("minute",0),days))}}
- private fun save(){val a=JSONArray();items.forEach{h->a.put(JSONObject().put("id",h.id).put("title",h.title).put("start",h.start).put("end",h.end).put("hour",h.hour).put("minute",h.minute).put("completed",JSONArray(h.completed)))};prefs.edit().putString("items",a.toString()).apply()}
+ private fun save(){val a=JSONArray();items.forEach{h->a.put(JSONObject().put("id",h.id).put("title",h.title).put("start",h.start).put("end",h.end).put("hour",h.hour).put("minute",h.minute).put("completed",JSONArray(h.completed)))};prefs.edit().putString("items",a.toString()).apply();GoalWidgetProvider.refresh(this)}
  private fun loadNotes(){notes.clear();val a=JSONArray(prefs.getString("notes","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);notes.add(MiniNote(o.getLong("id"),o.optString("title","Заметка"),o.optString("body",""),o.optLong("updated",0)))}}
  private fun saveNotes(){val a=JSONArray();notes.forEach{n->a.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("updated",n.updated))};prefs.edit().putString("notes",a.toString()).apply()}
  private fun render(){list.removeAllViews();findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE;items.sortedByDescending{it.id}.forEach{h->
