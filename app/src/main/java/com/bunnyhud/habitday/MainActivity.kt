@@ -33,6 +33,7 @@ class MainActivity:AppCompatActivity(){
  private val prefs by lazy{getSharedPreferences("habits",MODE_PRIVATE)}
  private val items=mutableListOf<Habit>()
  private val notes=mutableListOf<MiniNote>()
+ private var searchQuery=""
  private lateinit var list:LinearLayout
  private val fmt=SimpleDateFormat("dd.MM.yyyy",Locale.getDefault())
  private val blue=Color.rgb(0,122,255)
@@ -92,6 +93,11 @@ class MainActivity:AppCompatActivity(){
   findViewById<View>(R.id.liquidButton).elevation=dp(if(glassMode)8 else 2).toFloat()
  }
  override fun onCreate(savedInstanceState:Bundle?){androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(if(getSharedPreferences("habits",MODE_PRIVATE).getBoolean("dark_mode",false)) androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES else androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);super.onCreate(savedInstanceState);setContentView(R.layout.activity_main);list=findViewById(R.id.list);load();loadNotes()
+  findViewById<EditText>(R.id.searchGoals).addTextChangedListener(object:android.text.TextWatcher{
+   override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
+   override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){searchQuery=s?.toString()?.trim().orEmpty();render()}
+   override fun afterTextChanged(s:android.text.Editable?){}
+  })
   findViewById<View>(R.id.infoButton).setOnClickListener{showAbout()}
   findViewById<View>(R.id.themeButton).setOnClickListener{animateThemeToggle(it)}
   findViewById<View>(R.id.liquidButton).setOnClickListener{val v=it;v.animate().scaleX(0.94f).scaleY(0.94f).alpha(0.55f).setDuration(100).withEndAction{prefs.edit().putBoolean("liquid_glass",!glassMode).apply();recreate();overridePendingTransition(android.R.anim.fade_in,android.R.anim.fade_out)}.start()}
@@ -166,7 +172,14 @@ class MainActivity:AppCompatActivity(){
  private fun save(){val a=JSONArray();items.forEach{h->a.put(JSONObject().put("id",h.id).put("title",h.title).put("start",h.start).put("end",h.end).put("hour",h.hour).put("minute",h.minute).put("completed",JSONArray(h.completed)))};prefs.edit().putString("items",a.toString()).apply();GoalWidgetProvider.refresh(this)}
  private fun loadNotes(){notes.clear();val a=JSONArray(prefs.getString("notes","[]"));for(i in 0 until a.length()){val o=a.getJSONObject(i);notes.add(MiniNote(o.getLong("id"),o.optString("title","Заметка"),o.optString("body",""),o.optLong("updated",0)))}}
  private fun saveNotes(){val a=JSONArray();notes.forEach{n->a.put(JSONObject().put("id",n.id).put("title",n.title).put("body",n.body).put("updated",n.updated))};prefs.edit().putString("notes",a.toString()).apply()}
- private fun render(){list.removeAllViews();findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE;items.sortedByDescending{it.id}.forEach{h->
+ private fun render(){
+  list.removeAllViews()
+  findViewById<View>(R.id.empty).visibility=if(items.isEmpty())View.VISIBLE else View.GONE
+  val filtered=items.filter{it.title.contains(searchQuery,true)}.sortedByDescending{it.id}
+  if(items.isNotEmpty()&&filtered.isEmpty()){
+   list.addView(txt("Ничего не найдено",14,false,themed(0xFF8190A3.toInt(),0xFFB7C4D5.toInt())).apply{gravity=Gravity.CENTER;setPadding(0,dp(28),0,dp(28))})
+  }
+  filtered.forEach{h->
   val card=LinearLayout(this).apply{orientation=1;setPadding(dp(18),dp(18),dp(18),dp(16));background=rounded(themed(0xFFFFFFFF.toInt(),0xFF1B2736.toInt()),24);elevation=dp(3).toFloat()}
   val now=System.currentTimeMillis()
   val day=((now-h.start).coerceAtLeast(0)/86400000L)+1
