@@ -6,5 +6,5 @@
     android:configure="com.bunnyhud.habitday.GoalWidgetConfigActivity"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:description="@string/widget_goal_description" />
