@@ -29,7 +29,9 @@ class GoalWidgetProvider : AppWidgetProvider() {
     private fun updateWidget(context: Context, manager: AppWidgetManager, widgetId: Int) {
         val views = RemoteViews(context.packageName, R.layout.widget_goal)
         val openIntent = Intent(context, MainActivity::class.java)
-        val openPendingIntent = PendingIntent.getActivity(\n            context, widgetId, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE\n        )
+        val openPendingIntent = PendingIntent.getActivity(
+            context, widgetId, openIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         views.setOnClickPendingIntent(R.id.widget_goal_title, openPendingIntent)
         views.setOnClickPendingIntent(R.id.widget_day_count, openPendingIntent)
         val prefs = context.getSharedPreferences("habits", Context.MODE_PRIVATE)
