@@ -49,7 +49,7 @@
         android:max="100"
         android:progress="0"
         android:progressTint="#FFFFFF"
-        android:progressBackgroundTint="#557FFFFFFF" />
+        android:progressBackgroundTint="#55FFFFFF" />
     <TextView
         android:id="@+id/widget_goal_dates"
         android:layout_width="match_parent"
